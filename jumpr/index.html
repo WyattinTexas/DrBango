@@ -693,9 +693,17 @@ function applyGuest() {
                                : "Talk it out — Wispr Flow lands here. Paint the picture.";
   bugMode();   // 11/13 CARD-DBJ
 }
-function toast(t) {
+function toast(t, ms) {
   const el = document.createElement("div"); el.className = "toast"; el.textContent = t;
-  document.body.appendChild(el); setTimeout(()=>el.remove(), 2600);
+  if (ms > 2600) el.style.width = "88vw";   /* 11/28 CARD-HPL: a long answer takes the screen's width (a toast shrinks to half of it by itself) */
+  document.body.appendChild(el); setTimeout(()=>el.remove(), ms || 2600);
+}
+/* 11/28 CARD-HPL: a Release's answer in true words. A card whose note says NOT yet (it still waits for a file in parts)
+   reads "Released, not running yet", with the whole note and nine seconds to read it. Every other answer reads as before. */
+function relToast(a) {
+  const card = String(a.released).slice(0, 40), note = a.note ? String(a.note) : "";
+  if (/^NOT yet\b/.test(note)) { const why = note.replace(/^NOT yet:?\s*/, "").slice(0, 240); return { text: `Released, not running yet: ${card}` + (why ? ` · ${why}` : ""), ms: 9000 }; }
+  return { text: `Running: ${card}` + (note ? ` · ${note.slice(0, 60)}` : ""), ms: 2600 };
 }
 
 /* ---------- render ---------- */
@@ -960,7 +968,7 @@ async function pollHeldAcks() {
       const a = await decMsg(raw);
       fetch(`${DB}/${CHAN}/acks/${o.pid}.json`, { method:"DELETE" }).catch(()=>{});
       if (a && a.error) { toast(`Not ${o.kind === "drop" ? "dropped" : "released"}: ${String(a.error).slice(0, 80)}`); delete heldSent[task]; }
-      else if (a && a.released) { toast(`Running: ${String(a.released).slice(0, 40)}` + (a.note ? ` · ${String(a.note).slice(0, 60)}` : "")); o.pid = null; }
+      else if (a && a.released) { const t = relToast(a); toast(t.text, t.ms); o.pid = null; }   /* 11/28 CARD-HPL: "Running" is not said of a card that waits */
       else o.pid = null;
     } catch (e) { /* offline */ }
   }
