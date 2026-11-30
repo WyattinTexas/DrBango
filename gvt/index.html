@@ -1287134,6 +1287134,10 @@ function bj2bdgRead(){ let sh=null, pn=null; try{ sh=document.querySelector('.pt
 
 
 
+
+
+
+
 function hndErr(w, e){ HND.st.err++; HND.e=(String(w)+': '+String((e && e.message) || e)).slice(0, 160); }
 function hndDoorStr(nm, a){ if(nm==='startCampaign') return 'camp:'+a[0]; if(nm==='raid') return 'raid:'+a.join(':'); return nm+(a.length? ':'+a.join(':') : ''); }
 function hndMarks(){ const o={}; for(let i=0;i<HND_MARKS.length;i++){ let v=null; try{ v=localStorage.getItem(HND_MARKS[i]); }catch(e){ v=null; } if(v!=null) o[HND_MARKS[i]]=String(v); } return o; }
@@ -1287175,10 +1287179,11 @@ function hndReplay(C, j){ const L=detLogDec(j.log);
   if((L.seed>>>0)!==(A.seed>>>0) || L.door!==A.det.door || JSON.stringify(L.dargs)!==JSON.stringify(A.det.dargs) || +L.T0!==+A.t0 || +L.D0!==+A.d0){ hndOwn('the log\'s head is not the ask\'s', 1, 1); return false; }
   if(L.sdig!==A.sdig || detSaveDig()!==A.sdig){ hndOwn('the save is not the one the engine fought on', 1, 1); return false; }
   HND.cur=null; const R=HND.rp={ n:C.n, j:j, ra:DET.ra? 1 : 0, warp:DET.warp|0, every:DET.every|0, t0:performance.now(), words:L.w.length, done:0, slept:0 };
-  HND.st.replays++; let r=null;
+  HND.st.replays++; let r=null; const rp0=DET.rp;
   try{ if(R.ra){ DET.ra=0; if(typeof rlaAccOn==='function') rlaAccOn(); }   
     DET.warp=40; const p0=FO_PASS; try{ r=detRig({ every:1, replay:j.log, go:1 }); } finally{ FO_PASS=p0; } }
   catch(e){ hndErr('replay', e); r={ err:'the replay threw' }; }
+  R.rp=(DET.rp!==rp0)? DET.rp : null;   
   if(!r || r.err || S.mode!=='play'){ hndSleep(R); if(HND.rp===R) HND.rp=null; HND.cur=C; hndOwn('card B\'s replay door: '+String((r && r.err) || ('the page is in '+S.mode)).slice(0, 120), 1, 1); return false; }
   return true; }
 function hndFoot(){ const R=HND.rp; if(!R || R.done || S.mode==='play') return;   
@@ -1287187,7 +1287192,9 @@ function hndFoot(){ const R=HND.rp; if(!R || R.done || S.mode==='play') return;
   if(R.same.tick===false || R.same.hash===false || R.same.mode===false) HND.st.desync++;
   HND.last={ n:R.n, end:'over', tick:R.tick, mode:R.mode, hash:R.hash, same:R.same, ms:R.ms, words:R.words };
   setTimeout(function(){ hndSleep(R); if(HND.rp===R) HND.rp=null; HND.st.home++; hndHome(R.n); }, 0); }
-function hndSleep(R){ if(!R || R.slept) return; R.slept=1; try{ DET.warp=R.warp; DET.every=R.every; if(R.ra){ if(typeof rlaAccOff==='function') rlaAccOff(); DET.ra=1; } }catch(e){ hndErr('sleep', e); } }
+function hndSleep(R){ if(!R || R.slept) return; R.slept=1;
+  try{ const P=R.rp; if(P && DET.rp===P && (R.done || !P.used)){ if(P.used) DET.rpDone=P; DET.rp=null; } }catch(e){ hndErr('retire', e); }   
+  try{ DET.warp=R.warp; DET.every=R.every; if(R.ra){ if(typeof rlaAccOff==='function') rlaAccOff(); DET.ra=1; } }catch(e){ hndErr('sleep', e); } }
 
 function hndFrames(on){ try{
     if(on){ if(HND_RAF) return; const raf0=window.requestAnimationFrame, caf0=window.cancelAnimationFrame, q=[];
@@ -1388977,7 +1388984,7 @@ let BFQ=null;
 
 
 
-let GVT_CV='35.87';
+let GVT_CV='35.88';
 let NX_CAP_MUL=4;
 
 
@@ -1940026,6 +1940033,10 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.bj2bdg) GVT.bj2bdg=bj2bdgRead;
 
 
 
+
+
+
+
 var HND_ON=0;
 var HND_MARKS=['gvt_coach', 'gvt_fhint'];
 var HND=(function(){ const o={ on:0, why:'', e:'', n:0, down:0, own:0, cur:null, rp:null, last:null, app:null, room:null, st:{ asked:0, taken:0, refused:0, own:0, back:0, over:0, ended:0, replays:0, home:0, desync:0, err:0, rooms:0, roomBack:0, held:0, sleeps:0 } };
@@ -1940039,6 +1940050,9 @@ var HND=(function(){ const o={ on:0, why:'', e:'', n:0, down:0, own:0, cur:null,
       else { o.on=1; o.why='on'; o.app={ v:1, doors:Array.isArray(h.doors)? h.doors.map(String) : [], rooms:Array.isArray(h.rooms)? h.rooms.map(String) : [] }; } } }
   catch(e){ o.on=0; o.why='wrap'; o.e=String((e && e.message) || e).slice(0, 120); }
   return o; })();
+
+
+
 
 
 
@@ -1942500,6 +1942514,13 @@ var RUA = (function () {
   RUA.read = () => ({ v: RUA.v, on: RUA.sc ? RUA.sc.kind : '', t: RUA.sc ? +(RUA.sc.t || 0).toFixed(3) : null, held: RUA.held, err: RUA.err, e: RUA.e, st: Object.assign({}, RUA.st) });
   return RUA;
 })();</script><script type="text/x-gvt-part">'use strict';
+
+
+
+
+
+
+
 
 
 
