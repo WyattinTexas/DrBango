@@ -1304436,7 +1304436,7 @@ function atbInstall(){ try{
 
 
 
-function dswRead(){ const r={ cv:GVT_CV, on:DSW.on, laid:DSW.laid, n:DSW.n, raw:DSW.raw, keep:DSW.keep.slice(0, 80), seen:DSW.seen.slice(-16), w:Object.assign({}, DSW.w), err:DSW.err, e:DSW.e };
+function dswRead(){ const r={ cv:GVT_CV, on:DSW.on, laid:DSW.laid, n:DSW.n, raw:DSW.raw, rt:(DSW.rt? Array.from(DSW.rt).slice(0, 80) : []), keep:DSW.keep.slice(0, 80), seen:DSW.seen.slice(-16), w:Object.assign({}, DSW.w), err:DSW.err, e:DSW.e };
   try{ r.key=localStorage.getItem('gvt_dsw'); }catch(e){ r.key=null; }
   return r; }
 
@@ -1399914,7 +1399914,7 @@ let BFQ=null;
 
 
 
-let GVT_CV='36.95';
+let GVT_CV='36.96';
 let NX_CAP_MUL=4;
 
 
@@ -2226109,6 +2226109,8 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.atb) GVT.atb=atbRead; }catch(e
 
 
 
+
+
 var DSW={ on:(function(){ let v=null; try{ const q=/[?&]dsw=([01])/.exec(location.search||''); if(q) v=q[1]; }catch(e){}
     try{ if(v==='0') localStorage.setItem('gvt_dsw','0'); else if(v==='1') localStorage.removeItem('gvt_dsw'); else if(localStorage.getItem('gvt_dsw')==='0') v='0'; }catch(e){}
     return v==='0'? 0 : 1; })(),
@@ -2226118,7 +2226120,7 @@ var DSW={ on:(function(){ let v=null; try{ const q=/[?&]dsw=([01])/.exec(locatio
   const ISO='USD|EUR|GBP|CAD|AUD|NZD|JPY|KRW|INR|BRL|RUB|MXN|CHF|SEK|NOK|DKK|PLN|CZK|HUF|RON|BGN|TRY|ILS|AED|SAR|QAR|KWD|EGP|ZAR|HKD|TWD|SGD|MYR|THB|IDR|PHP|VND|PKR|KZT|UAH|CLP|COP|PEN|ARS';
   const ISO0=new RegExp('(?:^|[^A-Za-z])(?:'+ISO+')\\s?$'), ISO1=new RegExp('^\\s?(?:'+ISO+')(?![A-Za-z])');
   const NAME=/^(?=\p{L})[\p{L}\p{N} .'\-]*?(?:\p{L}{2}| )\d+\.\d+$/u;
-  const KS=new Set(), KT=[], DG={ k:null, v:false };
+  const KS=new Set(), KT=[], DG={ k:null, v:false }, RT=new Set(), UNIT=/^\s?(?:[\/%]|(?:s|m|sec|secs|x)(?![A-Za-z]))/i;
   function oops(w, e){ DSW.err++; if(DSW.e.length<300) DSW.e+=w+':'+String((e && e.message) || e).slice(0,80)+' '; }
   
   function whole(x){ if(typeof x!=='number' || !isFinite(x)) return x; const a=Math.abs(x); let r=Math.round(a); if(r===0 && a>0) r=1; return (x<0 && r)? -r : r; }
@@ -2226147,6 +2226149,7 @@ var DSW={ on:(function(){ let v=null; try{ const q=/[?&]dsw=([01])/.exec(locatio
       if(!mx && !sg && (pre==='v' || pre==='V') && !/[A-Za-z]/.test(all.charAt(off-2))) return m0;
       if(!mx && !sg && cv && num===cv) return m0;
       const before=all.slice(Math.max(0, off-6), off), after=all.slice(nEnd, nEnd+5);
+      if(!mx && !sx && sg!=='-' && sg!=='\u2212' && RT.has(num) && !UNIT.test(after)) return m0;   
       if(CUR.test(before.slice(-4)) || CUR.test(after.slice(0, 3)) || ISO0.test(before) || ISO1.test(after)) return m0;
       if(dg && !mx && !sx && b.length===3 && a.length<=3) return m0;
       const v=parseFloat(num); if(!isFinite(v)) return m0;
@@ -2226159,18 +2226162,15 @@ var DSW={ on:(function(){ let v=null; try{ const q=/[?&]dsw=([01])/.exec(locatio
     if(changed && !quiet){ DSW.n++; if(DSW.seen.length<200) DSW.seen.push([s.slice(0, 80), out.slice(0, 80)]); }
     return changed? out : s; }
   
-  function r100(x){ const s=String(x); return /^\s*[+\-]?\d+\.\d+\s*$/.test(s)? String(Math.round(parseFloat(s)*100)) : x; }
-  DSW.whole=whole; DSW.text=text; DSW.keepAdd=keep; DSW.r100=r100;
+  function rate(x){ if(typeof x==='string' && /^\d{1,2}\.\d\d$/.test(x)) RT.add(x); return x; }
+  DSW.whole=whole; DSW.text=text; DSW.keepAdd=keep; DSW.rate=rate; DSW.rt=RT;
   if(!DSW.on) return;
   
-  try{ if(typeof fmtRating==='function'){ const f0=fmtRating; fmtRating=function(){ const v=f0.apply(this, arguments); return DSW.raw? v : r100(v); }; DSW.w.fmtRating=1; } }catch(e){ oops('fmtRating', e); }
-  try{ if(typeof rttParts==='function'){ const f0=rttParts; rttParts=function(){ DSW.raw++; try{ return f0.apply(this, arguments); } finally{ DSW.raw--; } }; DSW.w.rttParts=1; } }catch(e){ oops('rttParts', e); }
-  try{ if(typeof rttStripHTML==='function'){ const f0=rttStripHTML; rttStripHTML=function(){ const h=f0.apply(this, arguments);
-      try{ if(typeof h==='string' && h) return h.replace(/>([^<>]+)</g, function(m, tx){ return '>'+tx.replace(/(\d+)\.(\d\d)(?!\d)/g, function(q, a, b){ return String(+a*100 + +b); })+'<'; }); }catch(e){ oops('rttStrip', e); }
-      return h; }; DSW.w.rttStripHTML=1; } }catch(e){ oops('rttStripHTML', e); }
-  const RK=Object.create(null); RK['\u2694 +%1 RATING ON THE LADDER']=[1]; RK["x3 THE ORDER'S RATING (+%1)"]=[1]; RK['A TIE. THE HIGHER RATING RULES: %1 (%2 vs %3)']=[2, 3];
-  try{ if(typeof tf==='function'){ const f0=tf; tf=function(src){ const ix=(typeof src==='string')? RK[src] : undefined; if(!ix) return f0.apply(this, arguments);
-      const a=Array.prototype.slice.call(arguments); for(let i=0;i<ix.length;i++) a[ix[i]]=r100(a[ix[i]]); return f0.apply(this, a); }; DSW.w.tf=1; } }catch(e){ oops('tf', e); }
+  try{ if(typeof fmtRating==='function'){ const f0=fmtRating; fmtRating=function(){ return rate(f0.apply(this, arguments)); }; DSW.w.fmtRating=1; } }catch(e){ oops('fmtRating', e); }
+  try{ if(typeof rttStripHTML==='function'){ const f0=rttStripHTML; rttStripHTML=function(){ return mark(f0.apply(this, arguments), '<div class="po-rtt" data-notr>', '<div class="po-rtt" data-notr data-dsw-keep>'); }; DSW.w.rttStripHTML=1; } }catch(e){ oops('rttStripHTML', e); }
+  const RK=Object.create(null); RK['\u2694 +%1 RATING ON THE LADDER']=[1]; RK["x3 THE ORDER'S RATING (+%1)"]=[1]; RK['A TIE. THE HIGHER RATING RULES: %1 (%2 vs %3)']=[2, 3]; RK['+%1 ON THE LADDER']=[1];
+  try{ if(typeof tf==='function'){ const f0=tf; tf=function(src){ const ix=(typeof src==='string')? RK[src] : undefined; if(ix){ for(let i=0;i<ix.length;i++) rate(arguments[ix[i]]); }
+      return f0.apply(this, arguments); }; DSW.w.tf=1; } }catch(e){ oops('tf', e); }
   
   function line(s){ if(typeof s==='string' && RX.test(s)){ keep(s, 'i'); try{ if(typeof t==='function'){ const z=t(s); if(typeof z==='string' && z!==s) keep(z, 'i'); } }catch(e){} } }
   function mark(h, a, b){ return (typeof h==='string' && h.indexOf(a)>=0)? h.split(a).join(b) : h; }
