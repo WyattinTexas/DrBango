@@ -1308509,28 +1308509,36 @@ function bj1208_1Read(o){ o=o||{}; if(o.zero){ for(const k in BJ1208_1.n) BJ1208
 
 
 
-function nbyMe(){ return String(META.name||'').toLowerCase().replace(/[^a-z0-9]/g,''); }
+
+
 function nbyHost(){ try{ return !!((typeof window.__host==='object' && window.__host) || (typeof HND==='object' && HND && HND.on)); }catch(e){ return true; } }
+function nbyOpener(){ try{ return !!OP_ARM; }catch(e){ return false; } }
+function nbyShort(){ let C=null; try{ C=COOP || null; }catch(e){ C=null; } const R=C && C.members, need=hlqCv(NBY.cv); if(!Array.isArray(R) || !R.length || !need) return -1;   
+  let k=0; for(const r of R) if(r && hlqCv(r.cv) && hlqCv(r.cv)<need) k++; return k; }
 function nbyK(map){ if(typeof NBY!=='object' || !map || !NBY.maps) return 0; const k=+NBY.maps[map.id]; if(!(k>0.3 && k<1)) return 0; if(map.whole || map.cq || (map.wAdd||0)!==0) return 0; return k; }
 function nbyWhy(seats){   
   if(!NBY.on) return 'off';
-  if(NBY.who.indexOf(nbyMe())<0) return 'army';
-  if(coopLaunching || !Array.isArray(seats) || !seats.length || !seats.every(st=>!st.human||st.me)) return 'room';
+  if(nbyOpener()) return 'opener';
   if(nbyHost()) return 'host';
+  if(coopLaunching){ NBY.party=nbyShort(); return NBY.party===0? '' : 'room'; }
+  if(!Array.isArray(seats) || !seats.length || !seats.every(st=>!st.human||st.me)) return 'room';
   return ''; }
-function nbyWidth(map,team,seats){ if(typeof NBY!=='object') return 0; NBY.cur=null; NBY.w=0; NBY.k=1; const k=nbyK(map); if(!k) return 0;
+function nbyWidth(map,team,seats){ if(typeof NBY!=='object') return 0; NBY.cur=null; NBY.w=0; NBY.k=1; NBY.m0=0; NBY.party=-1; const k=nbyK(map); if(!k) return 0;
   const why=nbyWhy(seats); NBY.why=why; if(why){ NBY.skip[why]=(NBY.skip[why]|0)+1; return 0; }
-  WORLD_W=2*Math.round(bfWidth(team)*k/2); MID=WORLD_W/2; NBY.cur=map.id; NBY.w=WORLD_W; NBY.k=k; NBY.n++; return WORLD_W; }
-function nbyX(x,k){ return Math.round(MID-(MID-x)*k); }
-function nbySqueeze(map,half){ if(typeof NBY!=='object' || !half || !map || NBY.cur!==map.id || WORLD_W!==NBY.w) return half; const k=NBY.k, pts=['rocks','pits','jax','eggs','props','balls'], ovals=['ponds','drifts','ice'];
-  for(const n of pts) for(const p of (half[n]||[])) if(typeof p.x==='number') p.x=nbyX(p.x,k);
-  for(const n of ovals) for(const p of (half[n]||[])){ if(typeof p.x==='number') p.x=nbyX(p.x,k); if(typeof p.rx==='number') p.rx=Math.round(p.rx*k); }
-  for(const b of (half.fog||[])) if(typeof b.rx==='number') b.rx=Math.round(b.rx*k);
-  for(const t of (half.tracks||[])){ if(typeof t.x0==='number') t.x0=nbyX(t.x0,k); if(typeof t.x1==='number') t.x1=nbyX(t.x1,k); }
-  for(const t of (half.trails||[])) if(Array.isArray(t.pts)) t.pts=t.pts.map(p=>[nbyX(p[0],k),p[1]]);
-  for(const rv of (half.rivers||[])) if(typeof rv.x==='number' && typeof rv.w==='number'){ const c=nbyX(rv.x+rv.w/2,k); rv.x=Math.round(c-rv.w/2); }
+  NBY.m0=MID; WORLD_W=2*Math.round(bfWidth(team)*k/2); MID=WORLD_W/2; NBY.cur=map.id; NBY.w=WORLD_W; NBY.k=k; NBY.n++; return WORLD_W; }
+function nbySqueeze(map,half){ if(typeof NBY!=='object' || !half || !map || NBY.cur!==map.id || WORLD_W!==NBY.w || !(NBY.m0>0)) return half;
+  const k=NBY.k, M=MID, W=WORLD_W, M0=NBY.m0; let o=null;
+  try{ WORLD_W=2*M0; MID=M0; o=map.build(); }catch(e){ o=null; } finally{ WORLD_W=W; MID=M; }   
+  if(!o) return half;
+  const X=x=>Math.round(M-(M0-x)*k), each=(n,f)=>{ const A=half[n], B=o[n]; if(Array.isArray(A) && Array.isArray(B)) for(let i=0;i<A.length;i++) if(A[i] && B[i]) f(A[i],B[i]); };
+  for(const n of ['rocks','pits','jax','eggs','props','balls']) each(n,(a,b)=>{ if(typeof b.x==='number') a.x=X(b.x); });
+  for(const n of ['ponds','drifts','ice']) each(n,(a,b)=>{ if(typeof b.x==='number') a.x=X(b.x); if(typeof b.rx==='number') a.rx=Math.round(b.rx*k); });
+  each('fog',(a,b)=>{ if(typeof b.rx==='number') a.rx=Math.round(b.rx*k); });
+  each('tracks',(a,b)=>{ if(typeof b.x0==='number') a.x0=X(b.x0); if(typeof b.x1==='number') a.x1=X(b.x1); });
+  each('trails',(a,b)=>{ if(Array.isArray(b.pts)) a.pts=b.pts.map(p=>[X(p[0]),p[1]]); });
+  each('rivers',(a,b)=>{ if(typeof b.x==='number' && typeof b.w==='number' && typeof a.w==='number') a.x=Math.round(X(b.x+b.w/2)-a.w/2); });   
   return half; }
-function nbyRead(){ return { on:NBY.on, off:NBY_OFF, maps:Object.assign({}, NBY.maps), who:NBY.who.slice(), me:nbyMe(), cur:NBY.cur, w:NBY.w, k:NBY.k, n:NBY.n, why:NBY.why, skip:Object.assign({}, NBY.skip), W:WORLD_W, MID:MID, buf:MID_BUFFER, map:(S.bf? S.bf.mapId : null) }; }
+function nbyRead(){ return { on:NBY.on, off:NBY_OFF, maps:Object.assign({}, NBY.maps), cv:NBY.cv, cur:NBY.cur, w:NBY.w, k:NBY.k, m0:NBY.m0, n:NBY.n, why:NBY.why, party:NBY.party, skip:Object.assign({}, NBY.skip), opener:nbyOpener(), W:WORLD_W, MID:MID, buf:MID_BUFFER, map:(S.bf? S.bf.mapId : null) }; }
 
 
 
@@ -1403988,7 +1403996,7 @@ let BFQ=null;
 
 
 
-let GVT_CV='37.32';
+let GVT_CV='37.33';
 let NX_CAP_MUL=4;
 
 
@@ -2223106,9 +2223114,17 @@ SBC.n.block=0;
 
 
 
-var NBY={ on:1, maps:{ backyard:0.7 }, who:['generalmcthuggins'], cur:null, w:0, k:1, n:0, why:'', skip:{ off:0, army:0, room:0, host:0 } };
+
+
+var NBY={ on:1, maps:{ crossing:0.7 }, who:[], cv:'37.33', cur:null, w:0, k:1, m0:0, n:0, why:'', party:-1, skip:{ off:0, army:0, room:0, host:0, opener:0 } };
 var NBY_OFF=(function(){ try{ const q=String(location.search||''); return /[?&]nby=0(?:&|#|$)/.test(q)? 1 : 0; }catch(e){ return 0; } })();
 if(NBY_OFF) NBY.on=0;
+
+
+
+
+
+
 
 
 
