@@ -1310225,16 +1310225,33 @@ function psiRead(){ return { on:PSI_ON, ids:Object.keys(PSI_ART), asked:PSI_N.as
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function sasErr(k,e){ SAS.err++; if(!SAS.e) SAS.e=k+':'+String((e && e.message) || e).slice(0,140); }
 function sasListHas(L){ if(!L) return false; for(let i=0;i<L.length;i++) if(SAS.P[L[i]]) return true; return false; }
 function sasMine(){ try{ for(let i=0;i<SAS_IDS.length;i++) if(outfitOn(SAS_IDS[i])) return true; }catch(e){} return false; }
 
-function sasAny(){ if(!SAS.on || typeof S!=='object' || !S || !S.bf) return false; if(SAS_RUN.anyS===S && SAS_RUN.anyT===S.t) return SAS_RUN.any>0;
+function sasAny(){ if(!SAS.on || typeof S!=='object' || !S) return false; if(SAS_RUN.anyS===S && SAS_RUN.anyT===S.t) return SAS_RUN.any>0;
   SAS_RUN.anyS=S; SAS_RUN.anyT=S.t; SAS_RUN.any=0; let n=sasMine()? 1 : 0; SAS_RUN.uss++;
   try{ if(!n && S.units) for(const u of S.units){ if(!u || u.type!=='sarge' || u.dead) continue; const w=sargeWearU(u); if(w && sasListHas(w)){ n=1; break; } } }catch(e){ sasErr('any',e); } finally{ SAS_RUN.uss--; }
   SAS_RUN.any=n; return n>0; }
 
-function sasWornOf(u){ if(!u || u.type!=='sarge' || typeof S!=='object' || !S) return null;
+function sasWornOf(u){ if(!u || u.type!=='sarge' || typeof S!=='object' || !S || (!S.bf && u.coopBy==='bot')) return null;   
   if(SAS_RUN.wS!==S || SAS_RUN.wT!==S.t || !SAS_RUN.w){ SAS_RUN.wS=S; SAS_RUN.wT=S.t; SAS_RUN.w=new Map(); }
   const M=SAS_RUN.w; if(M.has(u)) return M.get(u);
   let o=null; SAS_RUN.uss++;
@@ -1310243,23 +1310260,25 @@ function sasWornOf(u){ if(!u || u.type!=='sarge' || typeof S!=='object' || !S) r
 function sasFull(W,set){ if(!W) return false; const L=SAS.set[set]; for(let i=0;i<L.length;i++) if(!W[L[i]]) return false; return true; }
 function sasMineFull(set){ const L=SAS.set[set]; try{ for(let i=0;i<L.length;i++) if(!outfitOn(L[i])) return false; return true; }catch(e){ return false; } }
 function sasSum(W,k){ let s=0; if(W) for(const id in W){ const v=SAS.P[id][k]; if(typeof v==='number') s+=v; } return s; }
-function sasFoe(a,b){ return !!(a && b && a.side && b.side && a.side!==b.side); }
-function sasHero(f){ return !!f && HEROES.indexOf(f.type)>=0; }
+function sasFoe(a,b){ if(!a || !b) return false; if(S.bf) return !!(a.side && b.side && a.side!==b.side); const F=S.foes; return !!F && (F.indexOf(a)>=0)!==(F.indexOf(b)>=0); }
+function sasHero(f){ return !!f && (HEROES.indexOf(f.type)>=0 || (!S.bf && SAS.heroRow[f.type]===1)); }
+function sasFoeSarge(f){ return !!f && (S.bf? f.type==='sarge' : gvsFoeSarge(f)); }
 function sasJet(f){ try{ if(typeof BJ1201_4==='object' && BJ1201_4 && BJ1201_4.H && BJ1201_4.H.indexOf(f)>=0) return true; return typeof jfhJet==='function' && !!jfhJet(f); }catch(e){ return false; } }
 function sasThru(u,k,p){ const n=u[k]|0; u[k]=n+1; return Math.floor(((n+1)*p+50)/100)>Math.floor((n*p+50)/100); }
 function sasDie(u,what){ try{ if(typeof ggrDie==='function') return ggrDie(u,what); }catch(e){ sasErr('die',e); } return Math.random(); }
 
 
-function sasBag(u,sw){ const W=sasWornOf(u); if(!W) return sw;
-  const place=SAS_RUN.pl>0 && u.id>=SAS_RUN.pl0; let A=1, H=0;
+function sasBag(u,sw,rug){ const W=sasWornOf(u); if(!W) return sw;
+  const place=rug || (SAS_RUN.pl>0 && u.id>=SAS_RUN.pl0); let A=1, H=0;
   if(place) for(const id in W){ const p=SAS.P[id]; if(p.def) A*=1+p.def; if(p.hp) H+=p.hp; }
   const acc=sasSum(W,'acc'); if(A===1 && !H && !(acc>0)) return sw;
   const b=Object.assign({}, sw);
   if(A!==1) b.defM=+(((sw.defM==null)? 1 : +sw.defM)*A).toFixed(4);
   if(H) b.ofHpX=(+sw.ofHpX||0)+H;
   if(acc>0) grtAccFix(b,acc);
-  if(place) SAS.n.place++; else SAS.n.acc++;
+  if(rug) SAS.n.rug++; else if(place) SAS.n.place++; else SAS.n.acc++;
   return b; }
+
 
 
 
@@ -1310278,7 +1310297,7 @@ function sasOut(src,f,dmg,ab,W){ const P=SAS.P; let d=dmg;
     if(W.gas1plate && sasDie(src,'sasAbCrit')<P.gas1plate.abCrit) d=sasAbCrit(src,f,d); }   
   if(W.gas2plate && sasHero(f) && f.sasCritT===S.t && !(SAS_RUN.hcF===f && SAS_RUN.hcT===S.t)){ d*=1+P.gas2plate.heroCritX; SAS.n.heroCrit++; }   
   if(f.type==='sarge' && W.gas1belt && sasJet(f)){ d*=1+P.gas1belt.jetX; SAS.n.jet++; }   
-  if(W.gas1boots && (f.type==='sarge' || SAS.heavy[f.type])){ d*=1+P.gas1boots.heavyX; SAS.n.heavy++; }   
+  if(W.gas1boots && (sasFoeSarge(f) || SAS.heavy[f.type])){ d*=1+P.gas1boots.heavyX; SAS.n.heavy++; }   
   return d; }
 
 
@@ -1310292,6 +1310311,29 @@ function sasOut(src,f,dmg,ab,W){ const P=SAS.P; let d=dmg;
 
 
 
+function sasRugParry(f,src,p){ const D=f.def; if(!D) return null; const sb=D.saber, cm=D.cmd;   
+  if(sb && sb.block>0){ if(cgmCampMeets(f,src) && sasThru(f,'sasPenN',p)){ SAS.n.pen++; const r=[sb,'block',sb.block]; sb.block=0; return r; } return null; }
+  if(cm && cm.blk>0 && (f.cmdBlkN||0)<cm.blk && cgmCampMeets(f,src) && sasThru(f,'sasPenN',p)){ SAS.n.pen++; const r=[cm,'blk',cm.blk]; cm.blk=0; return r; }
+  return null; }
+
+
+
+
+
+function sasDodge(u){ const W=sasWornOf(u), p=(W && W.gas2boots)? SAS.P.gas2boots.heroDodge : 0; if(!(p>0)) return false;   
+  const N=Math.max(1,Math.round(100/p)); u.sasDgN=(u.sasDgN|0)+1; if(u.sasDgN%N!==1%N) return false;
+  S.fx.push({k:'ring',x:u.x,y:u.y-22,r:4,R:26,t:0,dur:0.24,col:'#8A5A30'}); S.floats.push({x:u.x,y:u.y-76,txt:'DODGED!',t:0,col:'#C9A070'}); bfSfx(SFX.snap,u.x,u.y); SAS.n.dodge++; return true; }
+
+
+
+
+
+
+
+
+
+
+function sasHeroAt(x,y){ const F=S.foes; if(!F) return null; for(let i=0;i<F.length;i++){ const f=F[i]; if(f && !f.dead && f.x===x && f.y===y && sasHero(f)) return f; } return null; }
 
 
 
@@ -1310320,12 +1310362,16 @@ function sasOut(src,f,dmg,ab,W){ const P=SAS.P; let d=dmg;
 
 
 
+function sasOwnerWord(u){ try{ return !!(S.coop && u.coopBy && u.coopBy!=='bot' && u.evOwner && evSeated(u.coopBy)); }catch(e){ return false; } }
 
 
 
 
 
-function sasCdTick(){ if(!S.bf || S.mode!=='play'){ SAS_RUN.cd=null; SAS_RUN.cdA=null; return; } sasCdMine(); sasCdAway(); }
+
+
+
+function sasCdTick(){ if(S.mode!=='play'){ SAS_RUN.cd=null; SAS_RUN.cdA=null; return; } sasCdMine(); if(S.bf) sasCdAway(); else SAS_RUN.cdA=null; }
 function sasCdAway(){ const A=S.bf.away; if(!A || !sasAny()){ SAS_RUN.cdA=null; return; }
   let sg=null; for(const u of S.units){ if(u && u.type==='sarge' && !u.dead && awayU(u)){ sg=u; break; } }
   if(!sg || !sasFull(sasWornOf(sg),'v1')){ SAS_RUN.cdA=null; return; }
@@ -1310351,14 +1310397,9 @@ function sasSetRow(set){ const n=(SAS.set[set]||[]).length; return set==='v1'? n
 function sasRows(id, bare){ const p=SAS.P[id]; if(!p) return null; const R=[]; for(const k in p){ const f=SAS_ROW[k]; if(f) R.push(f(p[k])); } if(!bare) R.push(sasSetRow(sasSetOf(id))); return R; }
 
 function sasCss(){ if(SAS_RUN.css || typeof document!=='object' || !document.head) return; try{ const st=document.createElement('style'); st.id='sasCss';
-    st.textContent='.sh-ofit .sas-bf{display:block;width:100%;padding:0 0 2px;font-family:var(--ui);font-weight:bold;font-size:clamp(7px,1.3vh,10px);line-height:1.1;letter-spacing:.04em;color:#5C7A50;text-align:center}'
-      +'.sdg-grid .sh-ofit .sas-bf{display:none}'
-      +'#rrwSheet .sri-ln small.sas-st{display:block;max-width:100%;font-size:clamp(8px,2.1vh,12px);line-height:1.15;letter-spacing:.02em;color:#B8EC8E;white-space:normal;text-shadow:0 1px 0 #03092A}'
+    st.textContent='#rrwSheet .sri-ln small.sas-st{display:block;max-width:100%;font-size:clamp(8px,2.1vh,12px);line-height:1.15;letter-spacing:.02em;color:#B8EC8E;white-space:normal;text-shadow:0 1px 0 #03092A}'
       +'#rrwSheet .sri-plq small.sas-bon{display:block;max-width:100%;margin-top:clamp(1px,.4vh,3px);font-size:clamp(8px,2vh,12px);line-height:1.15;letter-spacing:.03em;color:#FFE9A8;white-space:normal;text-align:center;text-shadow:0 1px 0 #03092A}';
     document.head.appendChild(st); SAS_RUN.css=1; }catch(e){ sasErr('css',e); } }
-
-
-
 function sasStHTML(id){ const R=sasRows(id,true); if(!R || !R.length) return ''; return '<small class="sas-st">'+R.map(function(s){ return sriEsc(t(s)); }).join(' · ')+'</small>'; }
 
 
@@ -1310402,12 +1310443,12 @@ function sasStHTML(id){ const R=sasRows(id,true); if(!R || !R.length) return '';
 
 
 function sasRead(o){ if(o && o.reset){ for(const k in SAS.n) SAS.n[k]=0; SAS.err=0; SAS.e=''; }
-  const units=[]; try{ if(typeof S==='object' && S && S.units) for(const u of S.units){ if(!u || u.type!=='sarge') continue; const W=(S.bf && SAS.on)? sasWornOf(u) : null;
-      units.push({ id:u.id, side:u.side, seat:u.seat, dead:!!u.dead, hp:u.hp, hpMax:u.hpMax, worn:W? Object.keys(W) : [], v1:sasFull(W,'v1'), v2:sasFull(W,'v2'), spared:!!u.sasSpared, dg:u.sasDgN|0, pen:u.sasPenN|0 }); } }catch(e){ sasErr('read',e); }
+  const units=[]; try{ if(typeof S==='object' && S && S.units) for(const u of S.units){ if(!u || u.type!=='sarge') continue; const W=SAS.on? sasWornOf(u) : null;
+      units.push({ id:u.id, side:u.side, seat:u.seat, dead:!!u.dead, hp:u.hp, hpMax:u.hpMax, hits:+(+u.hits||0).toFixed(4), cap:S.bf? null : +(+gritCap(u)).toFixed(4), worn:W? Object.keys(W) : [], v1:sasFull(W,'v1'), v2:sasFull(W,'v2'), spared:!!u.sasSpared, dg:u.sasDgN|0, pen:u.sasPenN|0, vs:u.sasVsN|0 }); } }catch(e){ sasErr('read',e); }
   let mine=[]; try{ mine=SAS_IDS.filter(function(id){ return outfitOn(id); }); }catch(e){}
   const rows={}; for(const id of SAS_IDS) rows[id]=sasRows(id);
-  return { cv:(typeof GVT_CV!=='undefined')? GVT_CV : null, on:SAS.on, P:JSON.parse(JSON.stringify(SAS.P)), set:JSON.parse(JSON.stringify(SAS.set)), cdr:SAS.cdr, spareHp:SAS.spareHp, n:Object.assign({}, SAS.n), err:SAS.err, e:SAS.e,
-    mine:mine, any:sasAny(), units:units, rows:rows, setRows:{ v1:sasSetRow('v1'), v2:sasSetRow('v2') }, bf:SAS_BF }; }
+  return { cv:(typeof GVT_CV!=='undefined')? GVT_CV : null, round:SAS.round, on:SAS.on, P:JSON.parse(JSON.stringify(SAS.P)), set:JSON.parse(JSON.stringify(SAS.set)), cdr:SAS.cdr, spareHp:SAS.spareHp, heavy:Object.keys(SAS.heavy), heroRow:Object.keys(SAS.heroRow), n:Object.assign({}, SAS.n), err:SAS.err, e:SAS.e,
+    mine:mine, any:sasAny(), rug:!(typeof S==='object' && S && S.bf), units:units, rows:rows, setRows:{ v1:sasSetRow('v1'), v2:sasSetRow('v2') } }; }
 
 
 
@@ -1406741,7 +1406782,7 @@ let BFQ=null;
 
 
 
-let GVT_CV='37.46';
+let GVT_CV='37.47';
 let NX_CAP_MUL=4;
 
 
@@ -2227601,15 +2227642,33 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.psi) GVT.psi=psiRead; }catch(e
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 var SAS={ on:(function(){ try{ const q=/[?&]sas=([01])(?![\w])/.exec(location.search||''); if(q){ if(q[1]==='0') localStorage.setItem('gvt_sas','0'); else localStorage.removeItem('gvt_sas'); } return localStorage.getItem('gvt_sas')==='0'? 0 : 1; }catch(e){ return 1; } })(),
   P:{ gas1helm:{ heroAbil:20, def:0.10 }, gas1plate:{ abCrit:0.10, def:0.10 }, gas1belt:{ jetX:0.30 }, gas1legs:{ abil:0.10, pen:10 }, gas1boots:{ heavyX:0.15 },   
       gas2helm:{ hp:15, acc:0.20 }, gas2plate:{ heroCritX:0.20 }, gas2belt:{ pen:15 }, gas2legs:{ vsSarge:0.30, hp:20 }, gas2boots:{ heroDodge:20, def:0.20 } },
   set:{ v1:['gas1helm','gas1plate','gas1belt','gas1legs','gas1boots'], v2:['gas2helm','gas2plate','gas2belt','gas2legs','gas2boots'] },   
-  cdr:0.15, spareHp:1, heavy:{ flame:1, commando:1, bazooka:1 },
-  n:{ place:0, acc:0, ab:0, abHero:0, abCrit:0, jet:0, heavy:0, pen:0, heroCrit:0, vsSarge:0, dodge:0, spare:0, cd:0 }, err:0, e:'' };
-var SAS_RUN={ anyS:null, anyT:-1, any:0, wS:null, wT:-1, w:null, uss:0, pl:0, pl0:-1, tkU:null, tkT:-1, tkV:0, cu:null, ct:null, cT:-1, hcF:null, hcT:-1, src:null, pen:null, penP:0, cd:null, cdU:-1, cdA:null, css:0 };
+  cdr:0.15, spareHp:1, heavy:{ flame:1, commando:1, bazooka:1, tanflame:1, tancommando:1, tanbazooka:1 },   
+  heroRow:{ bearnaparte:1 },   
+  n:{ place:0, acc:0, rug:0, ab:0, abHero:0, abCrit:0, jet:0, heavy:0, pen:0, heroCrit:0, vsSarge:0, vsKnock:0, dodge:0, dodgeK:0, spare:0, cd:0 }, round:2, err:0, e:'' };
+var SAS_RUN={ anyS:null, anyT:-1, any:0, wS:null, wT:-1, w:null, uss:0, pl:0, pl0:-1, tkU:null, tkT:-1, tkV:0, cu:null, ct:null, cT:-1, hcF:null, hcT:-1, src:null, pen:null, penP:0, cd:null, cdU:-1, cdA:null, css:0, kn:null };
 const SAS_IDS=Object.keys(SAS.P);
-const SAS_BF='IN THE BATTLEFIELD';
+
 
 
 
@@ -2227646,8 +2227705,9 @@ const SAS_BF='IN THE BATTLEFIELD';
 
 
 unitSargeStats=(function(o){ return function(u){ const sw=o.apply(this,arguments);
-  if(!SAS.on || SAS_RUN.uss>0 || !sw || !u || u.type!=='sarge' || !u.side) return sw;
-  try{ if(typeof S!=='object' || !S || !S.bf) return sw; if(!(SAS_RUN.pl>0 && u.id>=SAS_RUN.pl0) && !sasAny()) return sw; return sasBag(u,sw); }catch(e){ sasErr('bag',e); } return sw; }; })(unitSargeStats);
+  if(!SAS.on || SAS_RUN.uss>0 || !sw || !u || u.type!=='sarge' || typeof S!=='object' || !S) return sw;
+  try{ if(S.bf){ if(!u.side || (!(SAS_RUN.pl>0 && u.id>=SAS_RUN.pl0) && !sasAny())) return sw; return sasBag(u,sw,0); }   
+    return sasAny()? sasBag(u,sw,1) : sw; }catch(e){ sasErr('bag',e); } return sw; }; })(unitSargeStats);
 placeUnit=(function(o){ return function(){ if(!SAS.on) return o.apply(this,arguments); const a=SAS_RUN.pl0; SAS_RUN.pl++; SAS_RUN.pl0=idc;   
   try{ return o.apply(this,arguments); } finally{ SAS_RUN.pl--; SAS_RUN.pl0=a; } }; })(placeUnit);
 
@@ -2227666,40 +2227726,60 @@ placeUnit=(function(o){ return function(){ if(!SAS.on) return o.apply(this,argum
 
 
 hurt=(function(o){ return function(f,dmg,src,fire9){
-  if(!SAS.on || !f || typeof S!=='object' || !S || !S.bf || !sasAny()){
+  if(!SAS.on || !f || typeof S!=='object' || !S || !sasAny()){
     if(SAS_RUN.src || SAS_RUN.pen){ const a=SAS_RUN.src, b=SAS_RUN.pen; SAS_RUN.src=null; SAS_RUN.pen=null; try{ return o.apply(this,arguments); } finally{ SAS_RUN.src=a; SAS_RUN.pen=b; } }   
     return o.apply(this,arguments); }
-  let d=dmg, pen=0;
+  let d=dmg, pen=0, r9=null;
   try{ const ab=!!src && src===SAS_RUN.tkU && SAS_RUN.tkT===S.t && dmg===SAS_RUN.tkV; if(ab) SAS_RUN.tkU=null;   
     if(src && src.type==='sarge' && !TK_REFL && !f.dead && f!==src && sasFoe(src,f) && typeof dmg==='number' && dmg>0){ const W=sasWornOf(src);
-      if(W){ d=sasOut(src,f,dmg,ab,W); if(!fire9 && f.type==='sarge') pen=sasSum(W,'pen'); } }
+      if(W){ d=sasOut(src,f,dmg,ab,W); const p=fire9? 0 : sasSum(W,'pen'); if(p>0){ if(S.bf){ if(f.type==='sarge') pen=p; } else r9=sasRugParry(f,src,p); } } }   
     if(ab && d!==dmg && typeof GGR_RUN==='object' && GGR_RUN && GGR_RUN.tkU===src && GGR_RUN.tkT===S.t && GGR_RUN.tkV===dmg) GGR_RUN.tkV=d;   
-  }catch(e){ sasErr('hurt',e); d=dmg; pen=0; }
+  }catch(e){ sasErr('hurt',e); d=dmg; pen=0; if(r9){ r9[0][r9[1]]=r9[2]; r9=null; } }
   const a=SAS_RUN.src, b=SAS_RUN.pen, c=SAS_RUN.penP; SAS_RUN.src=TK_REFL? null : (src||null); SAS_RUN.pen=(pen>0)? f : null; SAS_RUN.penP=pen;
-  try{ return o.call(this,f,d,src,fire9); } finally{ SAS_RUN.src=a; SAS_RUN.pen=b; SAS_RUN.penP=c; } }; })(hurt);
+  try{ return o.call(this,f,d,src,fire9); } finally{ if(r9) r9[0][r9[1]]=r9[2]; SAS_RUN.src=a; SAS_RUN.pen=b; SAS_RUN.penP=c; } }; })(hurt);
+
+
+
+
 srbX=(function(o){ return function(u,x){ const r=o.apply(this,arguments); if(SAS.on && u && u.type==='sarge'){ SAS_RUN.tkU=u; SAS_RUN.tkT=(typeof S==='object' && S)? S.t : 0; SAS_RUN.tkV=r; } return r; }; })(srbX);
 
 
 saberBlocksU=(function(o){ return function(u){ try{ if(SAS.on && SAS_RUN.pen===u && SAS_RUN.penP>0 && S.bf && cgmSaberMeets(u) && sasThru(u,'sasPenN',SAS_RUN.penP)){ SAS.n.pen++; return false; } }catch(e){ sasErr('pen',e); } return o.apply(this,arguments); }; })(saberBlocksU);
 cmdAbsorbs=(function(o){ return function(u){ try{ if(SAS.on && SAS_RUN.pen===u && SAS_RUN.penP>0 && S.bf && cgmCmdMeets(u) && sasThru(u,'sasPenN',SAS_RUN.penP)){ SAS.n.pen++; return false; } }catch(e){ sasErr('pen',e); } return o.apply(this,arguments); }; })(cmdAbsorbs);
-outfitDodge=(function(o){ return function(u){ const r=o.apply(this,arguments); if(r || !SAS.on) return r;
-  try{ const src=SAS_RUN.src; if(src && u && u.type==='sarge' && !u.dead && typeof S==='object' && S && S.bf && sasHero(src) && sasFoe(src,u)){ const W=sasWornOf(u), p=(W && W.gas2boots)? SAS.P.gas2boots.heroDodge : 0;
-      if(p>0){ const N=Math.max(1,Math.round(100/p)); u.sasDgN=(u.sasDgN|0)+1;
-        if(u.sasDgN%N===1%N){ S.fx.push({k:'ring',x:u.x,y:u.y-22,r:4,R:26,t:0,dur:0.24,col:'#8A5A30'}); S.floats.push({x:u.x,y:u.y-76,txt:'DODGED!',t:0,col:'#C9A070'}); bfSfx(SFX.snap,u.x,u.y); SAS.n.dodge++; return 1; } } } }catch(e){ sasErr('dodge',e); }   
+
+
+
+outfitDodge=(function(o){ return function(u){ const r=o.apply(this,arguments); if(r || !SAS.on) return r;   
+  try{ const src=SAS_RUN.src; if(src && u && u.type==='sarge' && !u.dead && typeof S==='object' && S && sasHero(src) && sasFoe(src,u) && sasDodge(u)) return 1; }catch(e){ sasErr('dodge',e); }
   return r; }; })(outfitDodge);
-hatSoakM=(function(o){ return function(u,src){ const m=o.apply(this,arguments);
-  try{ if(SAS.on && u && u.type==='sarge' && src && src.type==='sarge' && sasFoe(src,u) && typeof S==='object' && S && S.bf && sasAny()){ const W=sasWornOf(u); if(W && W.gas2legs){ SAS.n.vsSarge++; return m*(1-SAS.P.gas2legs.vsSarge); } } }catch(e){ sasErr('soak',e); }
+hatSoakM=(function(o){ return function(u,src){ const m=o.apply(this,arguments);   
+  try{ if(SAS.on && u && u.type==='sarge' && src && typeof S==='object' && S && sasFoeSarge(src) && sasFoe(src,u) && sasAny()){ const W=sasWornOf(u); if(W && W.gas2legs){ SAS.n.vsSarge++; return m*(1-SAS.P.gas2legs.vsSarge); } } }catch(e){ sasErr('soak',e); }
   return m; }; })(hatSoakM);
+
+tanHit=(function(o){ return function(u,fx,fy,src,fire9){   
+  if(!SAS.on || !u || u.type!=='sarge' || typeof S!=='object' || !S || S.bf || !sasAny()) return o.apply(this,arguments);
+  const a=SAS_RUN.src; SAS_RUN.src=src||null; try{ return o.apply(this,arguments); } finally{ SAS_RUN.src=a; } }; })(tanHit);
+
+knock=(function(o){ return function(u,srcx,srcy,rolled){   
+  if(!SAS.on || rolled || !u || u.type!=='sarge' || typeof S!=='object' || !S || S.bf || !sasAny()) return o.apply(this,arguments);
+  const k=SAS_RUN.kn; SAS_RUN.kn={ u:u, x:srcx, y:srcy }; try{ return o.apply(this,arguments); } finally{ SAS_RUN.kn=k; } }; })(knock);
+scDodge=(function(o){ return function(u,src){ if(o.apply(this,arguments)) return true;   
+  try{ const K=SAS_RUN.kn; if(K && K.u===u && src===K.x && !u.dead){ const W=sasWornOf(u); if(W && W.gas2boots && sasHeroAt(K.x,K.y) && sasDodge(u)){ SAS.n.dodgeK++; return true; } } }catch(e){ sasErr('dodgek',e); }
+  return false; }; })(scDodge);
+hatAvoidKnock=(function(o){ return function(u){ if(o.apply(this,arguments)) return true;   
+  try{ if(SAS.on && u && u.type==='sarge' && !u.dead && typeof S==='object' && S && !S.bf && sasAny()){ const W=sasWornOf(u); if(W && W.gas2legs){ const p=Math.round(SAS.P.gas2legs.vsSarge*100); u.sasVsN=(u.sasVsN|0)+1;
+        if(Math.floor(u.sasVsN*p/100)!==Math.floor((u.sasVsN-1)*p/100)){ S.fx.push({k:'ring',x:u.x,y:u.y-22,r:4,R:24,t:0,dur:0.22,col:'#7A2230'}); bfSfx(SFX.snap,u.x,u.y); SAS.n.vsKnock++; return true; } } } }catch(e){ sasErr('vsknock',e); }
+  return false; }; })(hatAvoidKnock);
 
 
 rollCrit=(function(o){ return function(u,tgt){ const r=o.apply(this,arguments);
-  if(SAS.on && typeof S==='object' && S && S.bf){ if(r){ SAS_RUN.cu=u; SAS_RUN.ct=tgt||null; SAS_RUN.cT=S.t; } else if(SAS_RUN.cu===u) SAS_RUN.cu=null; }
+  if(SAS.on && typeof S==='object' && S){ if(r){ SAS_RUN.cu=u; SAS_RUN.ct=tgt||null; SAS_RUN.cT=S.t; } else if(SAS_RUN.cu===u) SAS_RUN.cu=null; }
   return r; }; })(rollCrit);
 critMult=(function(o){ return function(u){ let m=o.apply(this,arguments);
-  try{ if(SAS.on && u && SAS_RUN.cu===u && typeof S==='object' && S && S.bf && SAS_RUN.cT===S.t){ const f=SAS_RUN.ct; SAS_RUN.cu=null;
+  try{ if(SAS.on && u && SAS_RUN.cu===u && typeof S==='object' && S && SAS_RUN.cT===S.t){ const f=SAS_RUN.ct; SAS_RUN.cu=null;
       if(f && u.type==='sarge' && sasHero(f) && sasFoe(u,f) && sasAny()){ const W=sasWornOf(u); if(W && W.gas2plate){ m*=1+SAS.P.gas2plate.heroCritX; SAS.n.heroCrit++; SAS_RUN.hcF=f; SAS_RUN.hcT=S.t; } } } }catch(e){ sasErr('critx',e); }
   return m; }; })(critMult);
-critFx=(function(o){ return function(f){ try{ if(SAS.on && f && typeof S==='object' && S && S.bf && sasAny()) f.sasCritT=S.t; }catch(e){} return o.apply(this,arguments); }; })(critFx);
+critFx=(function(o){ return function(f){ try{ if(SAS.on && f && typeof S==='object' && S && sasAny()) f.sasCritT=S.t; }catch(e){} return o.apply(this,arguments); }; })(critFx);
 
 
 hitCheck=(function(o){ return function(f,u){
@@ -2227708,6 +2227788,13 @@ hitCheck=(function(o){ return function(f,u){
       try{ S.floats.push({x:f.x,y:f.y-76,txt:'STILL STANDING!',t:0,col:'#E8C35A'}); if(!reducedMotion()) S.fx.push({k:'ring',x:f.x,y:f.y-20,r:4,R:44,t:0,dur:0.3,col:'#E8C35A'}); bfSfx(SFX.ready,f.x,f.y); }catch(e){}   
       return; } }catch(e){ sasErr('spare',e); }
   return o.apply(this,arguments); }; })(hitCheck);
+
+knockKill=(function(o){ return function(u,quiet){   
+  try{ if(SAS.on && !quiet && u && u.type==='sarge' && !u.dead && !u.udBless && !u.sasSpared && !(u.trk && trkUnder(u)) && typeof S==='object' && S && !S.bf && sasAny() && !sasOwnerWord(u) && sasFull(sasWornOf(u),'v2')){
+      u.sasSpared=1; u.hits=Math.max(0, gritCap(u)-SAS.spareHp); u.hitT=0; SAS.n.spare++;   
+      try{ S.floats.push({x:u.x,y:u.y-76,txt:'STILL STANDING!',t:0,col:'#E8C35A'}); if(!reducedMotion()) S.fx.push({k:'ring',x:u.x,y:u.y-20,r:4,R:44,t:0,dur:0.3,col:'#E8C35A'}); bfSfx(SFX.ready,u.x,u.y); }catch(e){}
+      return; } }catch(e){ sasErr('spare',e); }
+  return o.apply(this,arguments); }; })(knockKill);
 const SAS_CD_U=['cmdDuelCd','cmdSignW','cmdInspCd'];
 const SAS_CD_A=['tkCd','snpCd','gsCd','rpCd','fsCd','popCd','gtCd','scCd'];
 
@@ -2227740,11 +2227827,6 @@ lensLines2=(function(o){ return function(id){ try{ if(SAS.on && SAS.P[id]) retur
 
 
 
-
-shopOutfitHTML=(function(o){ return function(id){ let s=o.apply(this,arguments);
-  try{ if(SAS.on && SAS.P[id] && typeof s==='string' && s){ const a=s.indexOf('<span class="sh-ostat">'), e=(a>=0)? s.indexOf('</span>',a) : -1; if(e>0){ s=s.slice(0,e+7)+'<span class="sas-bf">'+SAS_BF+'</span>'+s.slice(e+7); sasCss(); } } }catch(e){ sasErr('rack',e); }
-  return s; }; })(shopOutfitHTML);
-
 sriPrizeHTML=(function(o){ return function(id, rw){ let s=o.apply(this,arguments);
   try{ if(SAS.on && rw && rw.k==='reach' && SAS.P[rw.id] && typeof s==='string'){ const at=s.lastIndexOf('<em class="sri-pill'); if(at>0){ s=s.slice(0,at)+sasStHTML(rw.id)+s.slice(at); sasCss(); } } }catch(e){ sasErr('prize',e); }
   return s; }; })(sriPrizeHTML);
@@ -2227758,31 +2227840,31 @@ sriShowHTML=(function(o){ return function(){ let s=o.apply(this,arguments);
   es:{ '+{0} ability damage vs enemy heroes':'+{0} de daño de habilidades contra héroes enemigos', '+{0}% ability crit chance':'+{0}% de probabilidad de CRÍTICO de habilidades', '+{0}% damage to an enemy Sarge on his jetpack':'+{0}% de daño a un Sarge enemigo en su jetpack',
     '+{0}% damage to enemy Sarges, flamers, commandos and bazookas':'+{0}% de daño a Sarges, lanzallamas, comandos y bazucas enemigos', '+{0}% crit damage vs enemy heroes':'+{0}% de daño CRÍTICO contra héroes enemigos', '+{0}% armor vs enemy Sarges':'+{0}% de defensa contra Sarges enemigos',
     '+{0}% dodge vs enemy heroes':'+{0}% de esquiva contra héroes enemigos', '{0} OF {1}: \u2212{2}% ability cooldown':'{0} DE {1}: \u2212{2}% de tiempo de espera de habilidades', '{0} OF {1}: once a life, a killing blow leaves him at {2} HP':'{0} DE {1}: una vez por vida, un golpe mortal lo deja con {2} PS',
-    'IN THE BATTLEFIELD':'EN EL CAMPO DE BATALLA', 'STILL STANDING!':'¡SIGUE EN PIE!' },
+    'STILL STANDING!':'¡SIGUE EN PIE!' },
   de:{ '+{0} ability damage vs enemy heroes':'+{0} Fähigkeitsschaden gegen feindliche Helden', '+{0}% ability crit chance':'+{0}% KRIT-Chance für Fähigkeiten', '+{0}% damage to an enemy Sarge on his jetpack':'+{0}% Schaden gegen einen feindlichen Sarge im Jetpack-Flug',
     '+{0}% damage to enemy Sarges, flamers, commandos and bazookas':'+{0}% Schaden gegen feindliche Sarges, Flammenwerfer, Kommandos und Bazookas', '+{0}% crit damage vs enemy heroes':'+{0}% KRIT-Schaden gegen feindliche Helden', '+{0}% armor vs enemy Sarges':'+{0}% Panzerung gegen feindliche Sarges',
     '+{0}% dodge vs enemy heroes':'+{0}% Ausweichen gegen feindliche Helden', '{0} OF {1}: \u2212{2}% ability cooldown':'{0} VON {1}: \u2212{2}% Abklingzeit der Fähigkeiten', '{0} OF {1}: once a life, a killing blow leaves him at {2} HP':'{0} VON {1}: einmal pro Leben lässt ihm ein tödlicher Treffer {2} LP',
-    'IN THE BATTLEFIELD':'IM SCHLACHTFELD', 'STILL STANDING!':'STEHT NOCH!' },
+    'STILL STANDING!':'STEHT NOCH!' },
   ru:{ '+{0} ability damage vs enemy heroes':'\u0443\u0440\u043E\u043D \u0441\u043F\u043E\u0441\u043E\u0431\u043D\u043E\u0441\u0442\u0435\u0439 \u043F\u043E \u0432\u0440\u0430\u0436\u0435\u0441\u043A\u0438\u043C \u0433\u0435\u0440\u043E\u044F\u043C +{0}', '+{0}% ability crit chance':'\u0448\u0430\u043D\u0441 \u041A\u0420\u0418\u0422\u0430 \u0441\u043F\u043E\u0441\u043E\u0431\u043D\u043E\u0441\u0442\u0435\u0439 +{0}%', '+{0}% damage to an enemy Sarge on his jetpack':'\u0443\u0440\u043E\u043D \u043F\u043E \u0432\u0440\u0430\u0436\u0435\u0441\u043A\u043E\u043C\u0443 \u0421\u0430\u0440\u0436\u0443 \u0432 \u043F\u043E\u043B\u0451\u0442\u0435 \u043D\u0430 \u0434\u0436\u0435\u0442\u043F\u0430\u043A\u0435 +{0}%',
     '+{0}% damage to enemy Sarges, flamers, commandos and bazookas':'\u0443\u0440\u043E\u043D \u043F\u043E \u0432\u0440\u0430\u0436\u0435\u0441\u043A\u0438\u043C \u0421\u0430\u0440\u0436\u0430\u043C, \u043E\u0433\u043D\u0435\u043C\u0451\u0442\u0447\u0438\u043A\u0430\u043C, \u043A\u043E\u043C\u043C\u0430\u043D\u0434\u043E\u0441 \u0438 \u0431\u0430\u0437\u0443\u043A\u0430\u043C +{0}%', '+{0}% crit damage vs enemy heroes':'\u0443\u0440\u043E\u043D \u041A\u0420\u0418\u0422\u0430 \u043F\u043E \u0432\u0440\u0430\u0436\u0435\u0441\u043A\u0438\u043C \u0433\u0435\u0440\u043E\u044F\u043C +{0}%', '+{0}% armor vs enemy Sarges':'\u0437\u0430\u0449\u0438\u0442\u0430 \u043E\u0442 \u0432\u0440\u0430\u0436\u0435\u0441\u043A\u0438\u0445 \u0421\u0430\u0440\u0436\u0435\u0439 +{0}%',
     '+{0}% dodge vs enemy heroes':'\u0443\u043A\u043B\u043E\u043D\u0435\u043D\u0438\u0435 \u043E\u0442 \u0432\u0440\u0430\u0436\u0435\u0441\u043A\u0438\u0445 \u0433\u0435\u0440\u043E\u0435\u0432 +{0}%', '{0} OF {1}: \u2212{2}% ability cooldown':'{0} \u0418\u0417 {1}: \u043F\u0435\u0440\u0435\u0437\u0430\u0440\u044F\u0434\u043A\u0430 \u0441\u043F\u043E\u0441\u043E\u0431\u043D\u043E\u0441\u0442\u0435\u0439 \u2212{2}%', '{0} OF {1}: once a life, a killing blow leaves him at {2} HP':'{0} \u0418\u0417 {1}: \u0440\u0430\u0437 \u0437\u0430 \u0436\u0438\u0437\u043D\u044C \u0441\u043C\u0435\u0440\u0442\u0435\u043B\u044C\u043D\u044B\u0439 \u0443\u0434\u0430\u0440 \u043E\u0441\u0442\u0430\u0432\u043B\u044F\u0435\u0442 \u0435\u043C\u0443 {2} \u041E\u0417',
-    'IN THE BATTLEFIELD':'\u041D\u0410 \u041F\u041E\u041B\u0415 \u0411\u041E\u042F', 'STILL STANDING!':'\u0415\u0429\u0401 \u041D\u0410 \u041D\u041E\u0413\u0410\u0425!' },
+    'STILL STANDING!':'\u0415\u0429\u0401 \u041D\u0410 \u041D\u041E\u0413\u0410\u0425!' },
   ja:{ '+{0} ability damage vs enemy heroes':'\u3066\u304D\u306E \u30D2\u30FC\u30ED\u30FC\u3078\u306E \u308F\u3056\u306E \u30C0\u30E1\u30FC\u30B8 +{0}', '+{0}% ability crit chance':'\u308F\u3056\u306E \u30AF\u30EA\u30C6\u30A3\u30AB\u30EB\u308A\u3064 +{0}%', '+{0}% damage to an enemy Sarge on his jetpack':'\u30B8\u30A7\u30C3\u30C8\u30D1\u30C3\u30AF\u3067 \u3068\u3076 \u3066\u304D\u306E \u30B5\u30FC\u30B8\u306B \u30C0\u30E1\u30FC\u30B8 +{0}%',
     '+{0}% damage to enemy Sarges, flamers, commandos and bazookas':'\u3066\u304D\u306E \u30B5\u30FC\u30B8\u30FB\u304B\u3048\u3093\u307B\u3046\u3057\u3083\u3078\u3044\u30FB\u30B3\u30DE\u30F3\u30C9\u30FC\u30FB\u30D0\u30BA\u30FC\u30AB\u306B \u30C0\u30E1\u30FC\u30B8 +{0}%', '+{0}% crit damage vs enemy heroes':'\u3066\u304D\u306E \u30D2\u30FC\u30ED\u30FC\u3078\u306E \u30AF\u30EA\u30C6\u30A3\u30AB\u30EB\u30C0\u30E1\u30FC\u30B8 +{0}%', '+{0}% armor vs enemy Sarges':'\u3066\u304D\u306E \u30B5\u30FC\u30B8\u3078\u306E \u307E\u3082\u308A +{0}%',
     '+{0}% dodge vs enemy heroes':'\u3066\u304D\u306E \u30D2\u30FC\u30ED\u30FC\u306E \u3053\u3046\u3052\u304D\u3092 \u3088\u3051\u308B +{0}%', '{0} OF {1}: \u2212{2}% ability cooldown':'{1}\u3053\u4E2D{0}\u3053: \u308F\u3056\u306E \u30AF\u30FC\u30EB\u30C0\u30A6\u30F3 \u2212{2}%', '{0} OF {1}: once a life, a killing blow leaves him at {2} HP':'{1}\u3053\u4E2D{0}\u3053: \u3044\u306E\u3061 1\u3064\u306B 1\u3069\u3001\u3068\u3069\u3081\u306E \u3044\u3061\u3052\u304D\u3067\u3082 HP {2}\u3067 \u306E\u3053\u308B',
-    'IN THE BATTLEFIELD':'\u30D0\u30C8\u30EB\u30D5\u30A3\u30FC\u30EB\u30C9\u3067', 'STILL STANDING!':'\u307E\u3060 \u305F\u3063\u3066\u308B\uFF01' },
+    'STILL STANDING!':'\u307E\u3060 \u305F\u3063\u3066\u308B\uFF01' },
   ko:{ '+{0} ability damage vs enemy heroes':'\uC801 \uC601\uC6C5\uC5D0\uAC8C \uB2A5\uB825 \uD53C\uD574 +{0}', '+{0}% ability crit chance':'\uB2A5\uB825 \uD06C\uB9AC\uD2F0\uCEEC \uD655\uB960 +{0}%', '+{0}% damage to an enemy Sarge on his jetpack':'\uC81C\uD2B8\uD329\uC73C\uB85C \uB098\uB294 \uC801 \uC0AC\uC9C0\uC5D0\uAC8C \uD53C\uD574 +{0}%',
     '+{0}% damage to enemy Sarges, flamers, commandos and bazookas':'\uC801 \uC0AC\uC9C0·\uD654\uC5FC\uBC29\uC0AC\uBCD1·\uCF54\uB9CC\uB3C4·\uBC14\uC8FC\uCE74\uC5D0\uAC8C \uD53C\uD574 +{0}%', '+{0}% crit damage vs enemy heroes':'\uC801 \uC601\uC6C5\uC5D0\uAC8C \uD06C\uB9AC\uD2F0\uCEEC \uD53C\uD574 +{0}%', '+{0}% armor vs enemy Sarges':'\uC801 \uC0AC\uC9C0\uC5D0\uAC8C \uBC29\uC5B4\uB825 +{0}%',
     '+{0}% dodge vs enemy heroes':'\uC801 \uC601\uC6C5\uC758 \uACF5\uACA9 \uD68C\uD53C +{0}%', '{0} OF {1}: \u2212{2}% ability cooldown':'{1}\uAC1C \uC911 {0}\uAC1C: \uB2A5\uB825 \uC7AC\uC0AC\uC6A9 \uB300\uAE30 \u2212{2}%', '{0} OF {1}: once a life, a killing blow leaves him at {2} HP':'{1}\uAC1C \uC911 {0}\uAC1C: \uBAA9\uC228\uB9C8\uB2E4 \uD55C \uBC88, \uCE58\uBA85\uD0C0\uB97C \uB9DE\uC544\uB3C4 HP {2}\uB85C \uBC84\uD2F4\uB2E4',
-    'IN THE BATTLEFIELD':'\uBC30\uD2C0\uD544\uB4DC\uC5D0\uC11C', 'STILL STANDING!':'\uC544\uC9C1 \uBC84\uD2F4\uB2E4!' },
+    'STILL STANDING!':'\uC544\uC9C1 \uBC84\uD2F4\uB2E4!' },
   'zh-Hans':{ '+{0} ability damage vs enemy heroes':'\u5BF9\u654C\u65B9\u82F1\u96C4\u6280\u80FD\u4F24\u5BB3 +{0}', '+{0}% ability crit chance':'\u6280\u80FD\u66B4\u51FB\u51E0\u7387 +{0}%', '+{0}% damage to an enemy Sarge on his jetpack':'\u5BF9\u4E58\u55B7\u6C14\u80CC\u5305\u98DE\u884C\u7684\u654C\u65B9\u8428\u5409\u4F24\u5BB3 +{0}%',
     '+{0}% damage to enemy Sarges, flamers, commandos and bazookas':'\u5BF9\u654C\u65B9\u8428\u5409\u3001\u55B7\u706B\u5175\u3001\u7A81\u51FB\u5175\u548C\u706B\u7BAD\u7B52\u5175\u4F24\u5BB3 +{0}%', '+{0}% crit damage vs enemy heroes':'\u5BF9\u654C\u65B9\u82F1\u96C4\u66B4\u51FB\u4F24\u5BB3 +{0}%', '+{0}% armor vs enemy Sarges':'\u5BF9\u654C\u65B9\u8428\u5409\u9632\u5FA1 +{0}%',
     '+{0}% dodge vs enemy heroes':'\u95EA\u907F\u654C\u65B9\u82F1\u96C4 +{0}%', '{0} OF {1}: \u2212{2}% ability cooldown':'{1}\u4EF6\u4E2D{0}\u4EF6\uFF1A\u6280\u80FD\u51B7\u5374 \u2212{2}%', '{0} OF {1}: once a life, a killing blow leaves him at {2} HP':'{1}\u4EF6\u4E2D{0}\u4EF6\uFF1A\u6BCF\u6761\u547D\u4E00\u6B21\uFF0C\u81F4\u547D\u4E00\u51FB\u540E\u4ECD\u7559 {2} \u70B9\u751F\u547D',
-    'IN THE BATTLEFIELD':'\u5728\u6218\u573A\u4E0A', 'STILL STANDING!':'\u8FD8\u7AD9\u7740\uFF01' },
+    'STILL STANDING!':'\u8FD8\u7AD9\u7740\uFF01' },
   ar:{ '+{0} ability damage vs enemy heroes':'+{0} \u0636\u0631\u0631 \u0627\u0644\u0642\u062F\u0631\u0627\u062A \u0636\u062F \u0623\u0628\u0637\u0627\u0644 \u0627\u0644\u0639\u062F\u0648', '+{0}% ability crit chance':'+{0}% \u0641\u0631\u0635\u0629 \u0636\u0631\u0628\u0629 \u062D\u0627\u0633\u0645\u0629 \u0644\u0644\u0642\u062F\u0631\u0627\u062A', '+{0}% damage to an enemy Sarge on his jetpack':'+{0}% \u0636\u0631\u0631 \u0639\u0644\u0649 \u0633\u0627\u0631\u062C \u0627\u0644\u0639\u062F\u0648 \u0648\u0647\u0648 \u064A\u0637\u064A\u0631 \u0628\u062D\u0642\u064A\u0628\u062A\u0647 \u0627\u0644\u0646\u0641\u0627\u062B\u0629',
     '+{0}% damage to enemy Sarges, flamers, commandos and bazookas':'+{0}% \u0636\u0631\u0631 \u0639\u0644\u0649 \u0633\u0627\u0631\u062C\u0627\u062A \u0627\u0644\u0639\u062F\u0648 \u0648\u0642\u0627\u0630\u0641\u064A \u0627\u0644\u0644\u0647\u0628 \u0648\u0627\u0644\u0645\u063A\u0627\u0648\u064A\u0631 \u0648\u062C\u0646\u0648\u062F \u0627\u0644\u0628\u0627\u0632\u0648\u0643\u0627', '+{0}% crit damage vs enemy heroes':'+{0}% \u0636\u0631\u0631 \u0627\u0644\u0636\u0631\u0628\u0629 \u0627\u0644\u062D\u0627\u0633\u0645\u0629 \u0636\u062F \u0623\u0628\u0637\u0627\u0644 \u0627\u0644\u0639\u062F\u0648', '+{0}% armor vs enemy Sarges':'+{0}% \u062F\u0631\u0639 \u0636\u062F \u0633\u0627\u0631\u062C\u0627\u062A \u0627\u0644\u0639\u062F\u0648',
     '+{0}% dodge vs enemy heroes':'+{0}% \u062A\u0641\u0627\u062F\u064D \u0636\u062F \u0623\u0628\u0637\u0627\u0644 \u0627\u0644\u0639\u062F\u0648', '{0} OF {1}: \u2212{2}% ability cooldown':'{0} \u0645\u0646 {1}: \u2212{2}% \u0645\u0646 \u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u0642\u062F\u0631\u0627\u062A', '{0} OF {1}: once a life, a killing blow leaves him at {2} HP':'{0} \u0645\u0646 {1}: \u0645\u0631\u0629 \u0641\u064A \u0643\u0644 \u062D\u064A\u0627\u0629\u060C \u062A\u062A\u0631\u0643\u0647 \u0627\u0644\u0636\u0631\u0628\u0629 \u0627\u0644\u0642\u0627\u062A\u0644\u0629 \u0628\u0640 {2} \u0635\u062D\u0629',
-    'IN THE BATTLEFIELD':'\u0641\u064A \u0633\u0627\u062D\u0629 \u0627\u0644\u0645\u0639\u0631\u0643\u0629', 'STILL STANDING!':'\u0645\u0627 \u0632\u0627\u0644 \u0635\u0627\u0645\u062F\u064B\u0627!' } };
+    'STILL STANDING!':'\u0645\u0627 \u0632\u0627\u0644 \u0635\u0627\u0645\u062F\u064B\u0627!' } };
   for(const l in W){ try{ Object.assign(TR[l]||(TR[l]={}), W[l]); }catch(e){ sasErr('words',e); } } })();
 
 
