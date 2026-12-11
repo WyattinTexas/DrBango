@@ -2521364,8 +2521364,9 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.jofb) GVT.jofb=jofbRead; }catc
     (t.pits||[]).forEach(function(o){ if(o.__gvtx) ob.push({k:'pit',x:Math.round(o.x),y:Math.round(o.y),r:o.r||40,own:o.own||'tan'}); });
     var wv=(W||[]).map(function(w){ return (w.groups||[]).filter(function(g){return g.t&&g.t!=='skyfighter'||g.t==='skyfighter';}).map(function(g){ return {t:g.t,n:g.n|0,e:g.e||'right'}; }); });
     var out={ level:n, obstacles:ob, waves:wv };
-    // CARD-LTE: the enemy's LEVEL rides the export, never hpX / dmgX: enemyLevel = the level's number, enemyLevelByKind = a kind with its own
-    try{ var er=elvRow(n); if(er){ if(er.all!=null) out.enemyLevel=er.all; var ek={}, kn=0; for(var t9 in (er.k||{})){ var v9=elvClamp(er.k[t9]); if(v9!=null && ELV_TWIN[t9]){ ek[t9]=v9; kn++; } } if(kn) out.enemyLevelByKind=ek; } }catch(e){}
+    // CARD-LTE: the enemy's LEVEL rides the export, never hpX / dmgX: enemyLevel = the level's number, enemyLevelByKind = a kind with its own, enemyCustom = the giant's and the bosses' typed-in HP and hit
+    try{ var er=elvRow(n); if(er){ if(er.all!=null) out.enemyLevel=er.all; var ek={}, kn=0; for(var t9 in (er.k||{})){ var v9=elvClamp(er.k[t9]); if(v9!=null && ELV_SRC[t9]){ ek[t9]=v9; kn++; } } if(kn) out.enemyLevelByKind=ek;
+      var ec={}, cn=0; for(var c9 in (er.c||{})){ var cc=elvCustom(c9, n); if(cc){ ec[c9]={}; if(cc.hp!=null) ec[c9].hp=cc.hp; if(cc.dmg!=null) ec[c9].dmg=cc.dmg; cn++; } } if(cn) out.enemyCustom=ec; } }catch(e){}
     return out;
   }
   function showExport(){
@@ -2521388,79 +2521389,140 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.jofb) GVT.jofb=jofbRead; }catc
   // --- ENEMY LEVEL (CARD-LTE, jumpr 5963, FROM WYATT 12/11/2026: "you just should set the level of the enemy unit. Based on the level,
   //     the enemy, like Rifleman, for instance, should pull his stats based off what level he is. That data comes from the regular unit
   //     scaling data that we use for Battlegrounds."). It replaces the Enemy HP x / damage x sliders (Skylar's ask 12/7).
-  // A foe with a green twin takes the twin's Battlegrounds stats at the level you set (0-100, the UNITS box's own scale):
-  //   HP    = bfHpAt(twin, L)                   the battleground pool at that rank (the book, the tenth-rank HP, the dashboard's dials)
-  //   a hit = UDEF[twin].dmg x upMulR(twin, L)  the house damage ladder (the Battlegrounds' hard computer reads these same two calls)
-  // A hit lands on the campaign rug the way the game's own HP-hitters land (CARD-LRB 3/4, the lair's dinos): pipN = D x g / H with
-  // dsmRaw, through tanHit, so every save, dodge, plate, counter and soak keeps its say (H = his sheet HP, g = his campaign hits;
-  // a green machine's H = its own hull, vehHP). It reaches what the old damage slider reached: every enemy hit that lands as pips
-  // (rifle and MG rounds, the flame's beats, the commando's beam, the mortar's shell). Knockdowns stay knockdowns, as in the game (the
-  // bazooka's rocket, the grenade, the tank's cannon, the jeep's ram). Fire rate, march, reach and counts stay the level's own.
-  // Battlegrounds machines do not climb with level (a computer's jeep and tank are the factory hull), so the level moves the men.
+  // Wyatt 12/11 ~14:05 on the kinds with no green twin: "Sniper = Sarge Sniper Stats. Shotgun = Shotgun Sarge Stats. Heavy Tank = V3 Tank
+  //     Stats. Jet should just be V2 Dogfighter. Crawler = m.gunner stats. officer = radio stats. Turncoat = Grenedier stats. Giant is unique and
+  //     should have his health & damage customly put in. Bosses need to have health & damage customly put in."
+  // A foe with a source takes the source's stats at the level you set (0-100, the UNITS box's own scale):
+  //   a man      HP = bfHpAt(src, L)                                        a hit = UDEF[src].dmg x upMulR(src, L)
+  //   Sarge's    HP = bfHpAt('sarge', L) + the weapon's plate at L          a hit = the weapon's own damage at rank L (the game's sargeStats,
+  //   iron                                                                          bare: no outfit, no soul)
+  //   a machine  its garage at the plates the level buys (round(L x 8 / 100): 0 = the factory hull, 100 = all eight), V2 plane: + a hit =
+  //              the rifleman's round at L x the V2's 1.5 (the plane holds no rank card: the game's own dfDmg rule)
+  // A hit lands on the campaign rug the way the game's own HP-hitters land (CARD-LRB 3/4, the lair's dinos): pipN = D x g / H with dsmRaw,
+  // through tanHit, so every save, dodge, plate, counter and soak keeps its say (H = his sheet HP, g = his campaign hits; a green machine's
+  // H = its own hull). It reaches every enemy hit that lands as pips. A leveled kind's KNOCKDOWNS stay knockdowns, as in the game (rockets,
+  // grenades, shells, rams, the officer's potshot). THE GIANT AND THE BOSSES: HP and a hit typed in; their blows (knockdowns included) land as
+  // that much HP off the man's sheet, never the KO (the dinos' rule). Fire rate, march, reach and counts stay the level's own.
   // No number = OFF = the level's own numbers, as the live game plays it. Kept per level on this device (gvtx_elv1); a row
-  // OLN_TUNE[n].lvl (and .lvlK = { type: level }) is read when this device has none for that level.
-  var ELV_TWIN={ tanrifle:'rifleman', tanmg:'mgunner', tanflame:'flame', tanmortar:'mortar', tangrenadier:'grenadier', tanbazooka:'bazooka',
-    tanradio:'radioman', tanmedic:'medic', tancommando:'commando', tanspy:'spy', clicksweeper:'minesweeper', jeep:'bfjeep', tank:'bftank', tankv2:'bftank' };
+  // OLN_TUNE[n].lvl (and .lvlK = { type: level }, .lvlC = { type: { hp, dmg } }) is read when this device has none for that level.
+  var ELV_SRC={ tanrifle:{u:'rifleman'}, tanmg:{u:'mgunner'}, tanflame:{u:'flame'}, tanmortar:{u:'mortar'}, tangrenadier:{u:'grenadier'}, tanbazooka:{u:'bazooka'},
+    tanradio:{u:'radioman'}, tanmedic:{u:'medic'}, tancommando:{u:'commando'}, tanspy:{u:'spy'}, clicksweeper:{u:'minesweeper'},
+    crawler:{u:'mgunner'}, officer:{u:'radioman'}, tanpistol2:{u:'grenadier'},
+    tansniper:{w:'sniper'}, tanshotgun:{w:'shotgun'},
+    jeep:{v:'bfjeep'}, tank:{v:'bftank'}, tankv2:{v:'tank2'}, bigtank:{v:'tank3'}, skyfighter:{p:'v2'} };
   var ELV_NAME={ tanrifle:'Rifleman', tanmg:'M. Gunner', tanflame:'Flame', tanmortar:'Mortar', tangrenadier:'Grenadier', tanbazooka:'Bazooka',
-    tanradio:'Radio', tanmedic:'Medic', tancommando:'Commando', tanspy:'Spy', clicksweeper:'Sweeper', jeep:'Jeep', tank:'Tank (old)', tankv2:'Tank' };
-  // kinds whose campaign hits are KNOCKDOWNS (measured 12/11 in a level-60 fight: no pip hit ever came from them): the level sets their HP alone
-  var ELV_KNOCK={ tanbazooka:1, tangrenadier:1, jeep:1, tank:1, tankv2:1 };
-  var ELV={ key:'gvtx_elv1', st:null, rc:{}, n:{ stamped:0, hits:0 }, last:null, sig:'' };
+    tanradio:'Radio', tanmedic:'Medic', tancommando:'Commando', tanspy:'Spy', clicksweeper:'Sweeper', crawler:'Crawler', officer:'Officer', tanpistol2:'Turncoat',
+    tansniper:'Sniper', tanshotgun:'Shotgun', jeep:'Jeep', tank:'Tank (old)', tankv2:'Tank', bigtank:'Heavy Tank', skyfighter:'Jet' };
+  var ELV_FROM={ tansniper:'Sarge\'s sniper rifle', tanshotgun:'Sarge\'s shotgun', jeep:'the jeep\'s garage', tank:'the tank\'s garage', tankv2:'the V2 tank\'s garage',
+    bigtank:'the V3 tank\'s garage', skyfighter:'the V2 dogfighter' };
+  // kinds whose campaign hits are KNOCKDOWNS (measured 12/11 in level-60 fights: no pip hit ever came from them): the level sets their HP alone
+  var ELV_KNOCK={ tanbazooka:1, tangrenadier:1, jeep:1, tank:1, tankv2:1, bigtank:1, officer:1 };
+  var ELV={ key:'gvtx_elv1', st:null, rc:{}, sc:{}, n:{ stamped:0, hits:0, blows:0 }, last:null, sig:'', splash:null };
   function elvAll(){ if(!ELV.st){ try{ var o=JSON.parse(localStorage.getItem(ELV.key)||'{}'); ELV.st=(o && typeof o==='object' && !Array.isArray(o))? o : {}; }catch(e){ ELV.st={}; } } return ELV.st; }
   function elvKeep(){ ELV.rc={}; try{ localStorage.setItem(ELV.key, JSON.stringify(elvAll())); }catch(e){} }
   function elvClamp(v){ if(v==null || v==='') return null; v=Math.round(+v); return isFinite(v)? Math.max(0, Math.min(100, v)) : null; }
+  function elvNum(v, hi){ if(v==null || v==='') return null; v=+v; return (isFinite(v) && v>0)? Math.min(hi, Math.round(v*100)/100) : null; }
   function elvN(){ try{ return (typeof S==='object' && S && !S.bf && (S.levelN|0)>0)? (S.levelN|0) : 0; }catch(e){ return 0; } }
-  function elvTune(n){ try{ var t=(typeof olnTune==='function')? olnTune(n) : null; if(t && (t.lvl!=null || (t.lvlK && typeof t.lvlK==='object'))) return { all:elvClamp(t.lvl), k:Object.assign({}, t.lvlK||{}), src:'OLN_TUNE' }; }catch(e){} return null; }
+  function elvIsCustom(t){ try{ return !!t && !ELV_SRC[t] && (t==='giant' || !!(typeof FDEF==='object' && FDEF[t] && FDEF[t].boss)); }catch(e){ return false; } }
+  function elvTune(n){ try{ var t=(typeof olnTune==='function')? olnTune(n) : null; if(t && (t.lvl!=null || (t.lvlK && typeof t.lvlK==='object') || (t.lvlC && typeof t.lvlC==='object'))) return { all:elvClamp(t.lvl), k:Object.assign({}, t.lvlK||{}), c:JSON.parse(JSON.stringify(t.lvlC||{})), src:'OLN_TUNE' }; }catch(e){} return null; }
   function elvRow(n){ if(!n) return null; if(Object.prototype.hasOwnProperty.call(ELV.rc, n)) return ELV.rc[n];   // this device's row first (an empty one = OFF on purpose), else OLN_TUNE's
     var r=elvAll()[n]; r=(r && typeof r==='object')? r : elvTune(n); ELV.rc[n]=r; return r; }
-  function elvOf(type, n){ if(!ELV_TWIN[type]) return null; var r=elvRow(n==null? elvN() : n); if(!r) return null;
+  function elvOf(type, n){ if(!ELV_SRC[type]) return null; var r=elvRow(n==null? elvN() : n); if(!r) return null;
     var v=(r.k && r.k[type]!=null && r.k[type]!=='')? r.k[type] : r.all; return elvClamp(v); }
-  function elvHp(type, L){ try{ var h=bfHpAt(ELV_TWIN[type], L); return (h>0)? h : null; }catch(e){ return null; } }
-  function elvDmg(type, L){ try{ var t=ELV_TWIN[type], d=+((UDEF[t]||{}).dmg)||0; return (d>0)? d*upMulR(t, L) : 0; }catch(e){ return 0; } }
-  function elvSet(L, type){ var n=elvN(); if(!n) return null; var A=elvAll(), r=A[n];
-    if(!r || typeof r!=='object'){ var b=elvRow(n); r=A[n]={ all:b? b.all : null, k:b? Object.assign({}, b.k||{}) : {} }; }   // a level's first edit starts from what it plays (OLN_TUNE's row, if any)
-    delete r.src; r.k=r.k||{}; L=elvClamp(L);
-    if(type){ if(!ELV_TWIN[type]) return null; if(L==null) delete r.k[type]; else r.k[type]=L; }
+  function elvCustom(type, n){ if(!elvIsCustom(type)) return null; var r=elvRow(n==null? elvN() : n); var c=r && r.c && r.c[type]; if(!c) return null;
+    var hp=elvNum(c.hp, 1e6), dmg=elvNum(c.dmg, 1e4); return (hp!=null || dmg!=null)? { hp:hp, dmg:dmg } : null; }
+  function elvTier(L){ var T=(typeof VEH_TIERS==='number')? VEH_TIERS : 8; return Math.max(0, Math.min(T, Math.round((L|0)*T/100))); }
+  function elvSargeBag(w, L){ var k=w+'|'+L; if(Object.prototype.hasOwnProperty.call(ELV.sc, k)) return ELV.sc[k];   // the game's own bag for that iron at rank L, bare (no outfit worn, no soul)
+    var M=META, sw=M.sargeWeapon, wr=M.outfit? M.outfit.wear : null, so=M.soul, b=null;
+    try{ M.sargeWeapon=w; if(M.outfit) M.outfit.wear=[]; M.soul=null; b=sargeStats(L); if(b && b.w!==w) b=null; }catch(e){ b=null; }
+    finally{ M.sargeWeapon=sw; if(M.outfit) M.outfit.wear=wr; M.soul=so; }
+    ELV.sc[k]=b; return b; }
+  function elvHp(type, L){ var s=ELV_SRC[type]; if(!s) return null; try{ var h=null;
+      if(s.u) h=bfHpAt(s.u, L);
+      else if(s.w){ h=bfHpAt('sarge', L)+wpnPlateAt(s.w, L, L)+((s.w==='pistol' && typeof pistolMileHp==='function')? pistolMileHp(L) : 0)+((typeof dhpSgHp==='function')? dhpSgHp(s.w, L) : 0);
+        try{ var X=(typeof TUNS==='object' && TUNS && TUNS.shp)? TUNS.shp : null; if(X) h=h*(+X[s.w+'.bf']||1)*(+X['all.bf']||1); }catch(e){} h=Math.round(h); }
+      else if(s.v){ var T=elvTier(L); h=(s.v==='tank3')? vehHP('tank2', T)+((typeof T3==='object' && T3)? (+T3.plate||0) : 0)*T : vehHP(s.v, T); }
+      else if(s.p){ h=((typeof DF2==='object' && DF2)? DF2.hp : 11)+((typeof DF_ARMOR_PLATE==='number')? DF_ARMOR_PLATE : 1)*elvTier(L); }
+      return (h>0)? h : null; }catch(e){ return null; } }
+  function elvDmg(type, L){ var s=ELV_SRC[type]; if(!s) return 0; try{
+      if(s.u){ var d=+((UDEF[s.u]||{}).dmg)||0; return (d>0)? d*upMulR(s.u, L) : 0; }
+      if(s.w){ var b=elvSargeBag(s.w, L); return b? (+b.dmg||0) : 0; }
+      if(s.p) return (+((UDEF.rifleman||{}).dmg)||0)*upMulR('rifleman', L)*((typeof DF2==='object' && DF2 && DF2.dmgX)? DF2.dmgX : 1);
+      return 0; }catch(e){ return 0; } }
+  function elvSet(L, type){ var n=elvN(); if(!n) return null; var r=elvRowMut(n); L=elvClamp(L);
+    if(type){ if(!ELV_SRC[type]) return null; if(L==null) delete r.k[type]; else r.k[type]=L; }
     else r.all=L;
-    if(r.all==null && !Object.keys(r.k).length && !elvTune(n)) delete A[n];   // nothing set = OFF: the level's own numbers (an empty row stays where OLN_TUNE has one, so OFF means OFF)
-    elvKeep(); elvSweep(); elvRender(1); return elvRow(n); }
+    elvTidy(n); elvKeep(); elvSweep(); elvRender(1); return elvRow(n); }
+  function elvSetC(type, hp, dmg){ var n=elvN(); if(!n || !elvIsCustom(type)) return null; var r=elvRowMut(n), c=r.c[type]||{};
+    if(hp!==undefined) c.hp=elvNum(hp, 1e6); if(dmg!==undefined) c.dmg=elvNum(dmg, 1e4);
+    if(c.hp==null) delete c.hp; if(c.dmg==null) delete c.dmg; if(Object.keys(c).length) r.c[type]=c; else delete r.c[type];
+    elvTidy(n); elvKeep(); elvSweep(); elvRender(1); return elvRow(n); }
+  function elvRowMut(n){ var A=elvAll(), r=A[n];
+    if(!r || typeof r!=='object'){ var b=elvRow(n); r=A[n]={ all:b? b.all : null, k:b? Object.assign({}, b.k||{}) : {}, c:b? JSON.parse(JSON.stringify(b.c||{})) : {} }; }   // a level's first edit starts from what it plays (OLN_TUNE's row, if any)
+    delete r.src; r.k=r.k||{}; r.c=r.c||{}; return r; }
+  function elvTidy(n){ var A=elvAll(), r=A[n]; if(r && r.all==null && !Object.keys(r.k||{}).length && !Object.keys(r.c||{}).length && !elvTune(n)) delete A[n]; }   // nothing set = OFF (an empty row stays where OLN_TUNE has one, so OFF means OFF)
   // HP: stamped at the birth (spawnFoe) and swept every frame, so a number moved mid-fight lands on the field at once (the bar keeps its share)
-  function elvStamp(f){ if(!f || typeof f!=='object' || f.dead || typeof f.hp!=='number' || !ELV_TWIN[f.type]) return;
-    var L=elvOf(f.type);
-    if(L==null){ if(f.__elvOwn!=null){ var s0=(f.hpMax>0)? Math.max(0, Math.min(1, f.hp/f.hpMax)) : 1; f.hpMax=f.__elvOwn; f.hp=Math.max(0.01, f.__elvOwn*s0); f.__elvOwn=null; } f.__elvL=null; return; }
-    if(f.__elvL===L) return; var H=elvHp(f.type, L); if(!(H>0)) return;
+  function elvStamp(f){ if(!f || typeof f!=='object' || f.dead || typeof f.hp!=='number') return; var t=f.type, H=null, key=null;
+    if(ELV_SRC[t]){ var L=elvOf(t); if(L!=null){ H=elvHp(t, L); key='L'+L; } }
+    else if(elvIsCustom(t)){ var c=elvCustom(t); if(c && c.hp!=null){ H=c.hp; key='C'+c.hp; } }
+    else return;
+    if(key==null || !(H>0)){ if(f.__elvOwn!=null){ var s0=(f.hpMax>0)? Math.max(0, Math.min(1, f.hp/f.hpMax)) : 1; f.hpMax=f.__elvOwn; f.hp=Math.max(0.01, f.__elvOwn*s0); f.__elvOwn=null; } f.__elvL=null; f.__elvK=null; return; }
+    if(f.__elvK===key) return;
     if(f.__elvOwn==null) f.__elvOwn=f.hpMax;
-    var s=(f.hpMax>0)? Math.max(0, Math.min(1, f.hp/f.hpMax)) : 1; f.hpMax=H; f.hp=Math.max(0.01, H*s); f.__elvL=L; ELV.n.stamped++; }
+    var s=(f.hpMax>0)? Math.max(0, Math.min(1, f.hp/f.hpMax)) : 1; f.hpMax=H; f.hp=Math.max(0.01, H*s); f.__elvK=key; f.__elvL=(key.charAt(0)==='L')? +key.slice(1) : null; ELV.n.stamped++; }
   function elvSweep(){ try{ if(typeof S!=='object' || !S || S.bf || !S.foes) return; for(var i=0;i<S.foes.length;i++) elvStamp(S.foes[i]); }catch(e){} }
   (function loop(){ elvSweep(); requestAnimationFrame(loop); })();
   function elvWrapSpawn(){ try{ if(typeof spawnFoe!=='function' || spawnFoe.__gvtxElv) return; var o=spawnFoe;
     var w=function(){ var f=o.apply(this, arguments); try{ if(f && typeof S==='object' && S && !S.bf) elvStamp(f); }catch(e){} return f; };
     w.__gvtxElv=1; spawnFoe=w; }catch(e){} }
-  // a hit: the twin's hit at L as HP off the man's sheet, through the game's own pip door (dhtHit's grammar)
+  // the damage of one blow from f as HP: a leveled kind's D at its level, a typed-in kind's own number
+  function elvBlow(f){ if(!f || typeof f!=='object' || !f.type || typeof S!=='object' || !S || S.bf) return 0;
+    if(ELV_SRC[f.type]){ if(!(f.__elvL!=null || (S.foes && S.foes.indexOf(f)>=0))) return 0; var L=(f.__elvL!=null)? f.__elvL : elvOf(f.type); return (L!=null)? elvDmg(f.type, L) : 0; }
+    if(elvIsCustom(f.type)){ var c=elvCustom(f.type); return (c && c.dmg>0)? c.dmg : 0; }
+    return 0; }
+  // D HP off the man's sheet = D x g / H of his hits, through tanHit's every save (CARD-LRB 3/4's dhtHit grammar)
+  function elvLand(o, self, args, u, src, D, res){ var g=0, H=0;
+    try{ g=+gritCap(u)||0; }catch(e){ g=0; }
+    try{ H=(u.def && u.def.vehicle && typeof vehHP==='function' && vehHP(u.type)>0)? vehHP(u.type) : ((typeof dhtH==='function')? +dhtH(u) : g); }catch(e){ H=g; }
+    if(!(D>0) || !(g>0) || !(H>0)) return { done:false };
+    var p0=src.pipN, x0=src.dmgX, r0=src.dsmRaw;
+    src.pipN=(res||1)*D*g/H; src.dmgX=1; src.dsmRaw=1;
+    ELV.last={ t:src.type, L:(src.__elvL!=null? src.__elvL : null), u:u.type, D:+D.toFixed(3), H:+(+H).toFixed(3), g:+g.toFixed(3), pips:+src.pipN.toFixed(4), was:p0? +p0 : 0, h0:+(+(u.hits||0)).toFixed(3) };
+    try{ return { done:true, v:o.apply(self, args) }; } finally{ src.pipN=p0; src.dmgX=x0; src.dsmRaw=r0; try{ ELV.last.h1=+(+(u.hits||0)).toFixed(3); ELV.last.dead=!!u.dead; }catch(e){} } }
   function elvWrapHit(){ try{ if(typeof tanHit!=='function' || tanHit.__gvtxElv) return; var o=tanHit;
     var w=function(u,fx,fy,src){
-      var L=null; try{ if(src && typeof src==='object' && !src.dsmRaw && u && ELV_TWIN[src.type] && typeof S==='object' && S && !S.bf && (src.__elvL!=null || (S.foes && S.foes.indexOf(src)>=0))) L=(src.__elvL!=null)? src.__elvL : elvOf(src.type); }catch(e){ L=null; }
-      if(L==null) return o.apply(this, arguments);
-      var D=elvDmg(src.type, L), g=0, H=0;
-      try{ g=+gritCap(u)||0; }catch(e){ g=0; }
-      try{ H=(u.def && u.def.vehicle && typeof vehHP==='function' && vehHP(u.type)>0)? vehHP(u.type) : ((typeof dhtH==='function')? +dhtH(u) : g); }catch(e){ H=g; }
-      if(!(D>0) || !(g>0) || !(H>0)) return o.apply(this, arguments);
+      if(!src || typeof src!=='object' || src.dsmRaw || !u) return o.apply(this, arguments);
+      var D=0; try{ D=elvBlow(src); }catch(e){ D=0; } if(!(D>0)) return o.apply(this, arguments);
       var res=(src.type==='tanrifle' && u.type==='mgunner' && typeof MG_RIFLE_RESIST==='number')? MG_RIFLE_RESIST : 1;   // the campaign's own rifle-on-MG resist (tanHit's term when no pipN rides)
-      var p0=src.pipN, x0=src.dmgX, r0=src.dsmRaw;
-      src.pipN=res*D*g/H; src.dmgX=1; src.dsmRaw=1; ELV.n.hits++;
-      ELV.last={ t:src.type, twin:ELV_TWIN[src.type], L:L, u:u.type, D:+D.toFixed(3), H:+(+H).toFixed(3), g:+g.toFixed(3), pips:+src.pipN.toFixed(4), was:p0? +p0 : 0, h0:+(+(u.hits||0)).toFixed(3) };
-      try{ return o.apply(this, arguments); } finally{ src.pipN=p0; src.dmgX=x0; src.dsmRaw=r0; try{ ELV.last.h1=+(+(u.hits||0)).toFixed(3); ELV.last.dead=!!u.dead; }catch(e){} } };
+      var r=elvLand(o, this, arguments, u, src, D, res); if(!r.done) return o.apply(this, arguments); ELV.n.hits++; return r.v; };
     w.__gvtxElv=1; tanHit=w; }catch(e){} }
-  elvWrapSpawn(); elvWrapHit(); setInterval(function(){ elvWrapSpawn(); elvWrapHit(); }, 1000);
+  // a TYPED-IN kind's knockdown (the giant's, a boss's: knock(u, his x, his y), or his shell through foeSplash) lands as his HP number instead
+  function elvFoeAt(x, y){ try{ for(var i=0;i<S.foes.length;i++){ var f=S.foes[i]; if(f && !f.dead && f.x===x && f.y===y) return f; } }catch(e){} return null; }
+  function elvWrapKnock(){ try{ if(typeof knock!=='function' || knock.__gvtxElv) return; var o=knock;
+    var w=function(u, sx, sy, rolled){
+      if(rolled || !u || u.dead || typeof S!=='object' || !S || S.bf || (u.def && u.def.vehicle)) return o.apply(this, arguments);   // a grit-out, the mat, a machine (it keeps the knock's dent)
+      var f=ELV.splash || elvFoeAt(sx, sy); if(!f || !elvIsCustom(f.type)) return o.apply(this, arguments);
+      var c=elvCustom(f.type); if(!c || !(c.dmg>0)) return o.apply(this, arguments);
+      var r=elvLand(tanHit, this, [u, sx, sy, f], u, f, c.dmg, 1); if(!r.done) return o.apply(this, arguments); ELV.n.blows++; return r.v; };
+    w.__gvtxElv=1; knock=w; }catch(e){} }
+  function elvWrapSplash(){ try{ if(typeof foeSplash!=='function' || foeSplash.__gvtxElv) return; var o=foeSplash;
+    var w=function(x, y, R, src){ var s0=ELV.splash; ELV.splash=(src && typeof src==='object' && src.type)? src : null; try{ return o.apply(this, arguments); } finally{ ELV.splash=s0; } };
+    w.__gvtxElv=1; foeSplash=w; }catch(e){} }
+  function elvWrapAll(){ elvWrapSpawn(); elvWrapHit(); elvWrapKnock(); elvWrapSplash(); }
+  elvWrapAll(); setInterval(elvWrapAll, 1000);
   function elvKinds(){ var seen={}, out=[]; try{ var Wv=(S && S.cfg && Array.isArray(S.cfg.waves))? S.cfg.waves : [];
       Wv.forEach(function(w){ (w.groups||[]).forEach(function(g){ if(g && g.t && !seen[g.t]){ seen[g.t]=1; out.push(g.t); } }); });
       (S.foes||[]).forEach(function(f){ if(f && f.type && !seen[f.type]){ seen[f.type]=1; out.push(f.type); } }); }catch(e){}
     return out; }
-  function elvTable(Lq){ var n=elvN(), r=elvRow(n), out={ level:n, all:r? r.all : null, src:r? (r.src||'this device') : null, kinds:{} };
-    Object.keys(ELV_TWIN).forEach(function(t){ var L=(Lq!=null)? elvClamp(Lq) : elvOf(t, n); out.kinds[t]={ twin:ELV_TWIN[t], L:L, hp:(L!=null)? elvHp(t, L) : null, hit:(L!=null)? +elvDmg(t, L).toFixed(3) : null, lands:ELV_KNOCK[t]? 'knock' : ((elvDmg(t, 0)>0)? 'pips' : 'none') }; });
+  function elvTable(Lq){ var n=elvN(), r=elvRow(n), out={ level:n, all:r? r.all : null, src:r? (r.src||'this device') : null, kinds:{}, custom:{} };
+    Object.keys(ELV_SRC).forEach(function(t){ var L=(Lq!=null)? elvClamp(Lq) : elvOf(t, n); var s=ELV_SRC[t];
+      out.kinds[t]={ from:s.u||(s.w? 'sarge:'+s.w : s.v? 'garage:'+s.v : 'v2 dogfighter'), L:L, tier:(s.v||s.p)? ((L!=null)? elvTier(L) : null) : undefined, hp:(L!=null)? elvHp(t, L) : null, hit:(L!=null)? +elvDmg(t, L).toFixed(3) : null, lands:ELV_KNOCK[t]? 'knock' : ((L!=null? elvDmg(t, L) : elvDmg(t, 0))>0? 'pips' : 'none') }; });
+    if(r && r.c) for(var t in r.c){ var c=elvCustom(t, n); if(c) out.custom[t]=c; }
     return out; }
-  function elvRead(){ var n=elvN(), r=elvRow(n); return { level:n, all:r? r.all : null, byKind:r? Object.assign({}, r.k||{}) : {}, src:r? (r.src||'this device') : null, hits:ELV.n.hits, stamped:ELV.n.stamped, last:ELV.last }; }
+  function elvRead(){ var n=elvN(), r=elvRow(n); return { level:n, all:r? r.all : null, byKind:r? Object.assign({}, r.k||{}) : {}, custom:r? JSON.parse(JSON.stringify(r.c||{})) : {}, src:r? (r.src||'this device') : null, hits:ELV.n.hits, blows:ELV.n.blows, stamped:ELV.n.stamped, last:ELV.last }; }
   function elvUnits(){ try{ if(typeof META==='object' && META && META.up){ var v=META.up.rifleman; if(v==null){ for(var k in META.up){ v=META.up[k]; break; } } if(v!=null) return v|0; } }catch(e){} return 80; }
+  function elvBossName(t){ try{ if(FRIEND[t]) return FRIEND[t]; var b=(typeof BOSSDEF==='object' && BOSSDEF[t])? BOSSDEF[t].title : null; if(b) return String(b).toLowerCase().replace(/(^|\s)\S/g, function(c){ return c.toUpperCase(); }); }catch(e){} return t; }   // the waves list's own name, else the boss card's title
+  function elvOwnHp(t){ try{ for(var i=0;i<S.foes.length;i++){ var f=S.foes[i]; if(f && f.type===t && !f.dead) return Math.round(f.__elvOwn!=null? f.__elvOwn : f.hpMax); } return (FDEF[t] && FDEF[t].hp)? Math.round(FDEF[t].hp) : null; }catch(e){ return null; } }
   function elvBodyHTML(){
     var sl='width:100%;accent-color:#c9a24a';
     return '<div data-notr style="border-top:1px solid #3a4030;padding-top:6px">'
@@ -2521472,8 +2521534,9 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.jofb) GVT.jofb=jofbRead; }catc
       +'<button data-notr id="gvtxElvEq" title="the same level as your UNITS" style="'+btnS('#3a5a2e')+';padding:3px 7px">= UNITS</button>'
       +'<button data-notr id="gvtxElvOff" title="the level\'s own numbers" style="'+btnS('#5a2e2e')+';padding:3px 7px">OFF</button></div>'
       +'<div data-notr id="gvtxElvTab"></div>'
+      +'<div data-notr id="gvtxElvCus"></div>'
       +'<div data-notr id="gvtxElvNo" style="opacity:.7;margin-top:5px;font-size:11px"></div>'
-      +'<div data-notr style="opacity:.55;margin-top:6px;font-size:10.5px">Each enemy with a green twin takes that unit\'s Battlegrounds HP and hit at this level. A kind\'s own box overrides the level (blank = the level). Knockdowns (rockets, grenades, tank shells, rams) stay knockdowns. Kept for this level on this device; Export carries it.</div></div>'; }
+      +'<div data-notr style="opacity:.55;margin-top:6px;font-size:10.5px">Each enemy takes its source\'s Battlegrounds stats at this level (a man\'s; Sarge\'s iron; a machine\'s garage, the level buying its plates). A kind\'s own box overrides the level (blank = the level). Knockdowns stay knockdowns. The giant and the bosses: type their HP and a hit; their blows then take that much HP. Kept for this level on this device; Export carries it.</div></div>'; }
   function elvMount(box){ var fb=box.querySelector('#gvtxElvBody'); var open=false; var tg=box.querySelector('#gvtxElvToggle');
     tg.onclick=function(){ open=!open; fb.style.display=open?'block':'none'; elvRender(1); }; tg.__open=function(){ return open; };
     var all=fb.querySelector('#gvtxElvAll');
@@ -2521481,32 +2521544,44 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.jofb) GVT.jofb=jofbRead; }catc
     fb.querySelector('#gvtxElvM5').onclick=function(){ var r=elvRow(elvN()), v=(r && r.all!=null)? r.all : elvUnits(); elvSet(v-5); };
     fb.querySelector('#gvtxElvP5').onclick=function(){ var r=elvRow(elvN()), v=(r && r.all!=null)? r.all : elvUnits(); elvSet(v+5); };
     fb.querySelector('#gvtxElvEq').onclick=function(){ elvSet(elvUnits()); };
-    fb.querySelector('#gvtxElvOff').onclick=function(){ var n=elvN(); if(!n) return; var A=elvAll(); if(elvTune(n)) A[n]={ all:null, k:{} }; else delete A[n]; elvKeep(); elvSweep(); elvRender(1); };
-    fb.addEventListener('change', function(ev){ var i=ev.target; if(!i || !i.getAttribute) return; var t=i.getAttribute('data-elvk'); if(!t) return; elvSet(i.value===''? null : +i.value, t); });
+    fb.querySelector('#gvtxElvOff').onclick=function(){ var n=elvN(); if(!n) return; var A=elvAll(); if(elvTune(n)) A[n]={ all:null, k:{}, c:{} }; else delete A[n]; elvKeep(); elvSweep(); elvRender(1); };
+    fb.addEventListener('change', function(ev){ var i=ev.target; if(!i || !i.getAttribute) return; var t=i.getAttribute('data-elvk'); if(t){ elvSet(i.value===''? null : +i.value, t); return; }
+      var c=i.getAttribute('data-elvc'), fld=i.getAttribute('data-f'); if(c && fld){ if(fld==='hp') elvSetC(c, i.value===''? null : +i.value, undefined); else elvSetC(c, undefined, i.value===''? null : +i.value); } });
   }
-  function elvRender(force){ var tg=document.getElementById('gvtxElvToggle'); if(!tg) return; var n=elvN(), r=elvRow(n), all=r? r.all : null, kn=r? Object.keys(r.k||{}).length : 0;
+  function elvRender(force){ var tg=document.getElementById('gvtxElvToggle'); if(!tg) return; var n=elvN(), r=elvRow(n), all=r? r.all : null, kn=r? Object.keys(r.k||{}).length+Object.keys(r.c||{}).length : 0;
     var open=tg.__open? tg.__open() : false;
     tg.textContent='Enemy LVL '+(all!=null? all : (kn? '·' : 'OFF'))+(kn? '*' : '')+(open?' ▴':' ▾'); tg.style.background=(all!=null||kn)? '#a5622e' : '#5a4a2e';
     if(!open) return;
     var v=document.getElementById('gvtxElvV'); if(v) v.textContent=(all!=null)? ('LEVEL '+all+(r && r.src==='OLN_TUNE'? ' (OLN_TUNE)' : '')) : 'OFF · the level\'s own numbers';
     var sl=document.getElementById('gvtxElvAll'); if(sl && document.activeElement!==sl){ sl.value=(all!=null)? all : elvUnits(); sl.style.opacity=(all!=null)? '1' : '0.45'; }
-    var ks=elvKinds(), tw=ks.filter(function(t){ return ELV_TWIN[t]; }), no=ks.filter(function(t){ return !ELV_TWIN[t]; });
-    Object.keys((r&&r.k)||{}).forEach(function(t){ if(tw.indexOf(t)<0 && ELV_TWIN[t]) tw.push(t); });
-    var tab=document.getElementById('gvtxElvTab'); if(!tab) return;
-    var sig=n+'|'+tw.join(',')+'|'+all+'|'+JSON.stringify((r&&r.k)||{});
-    var foc=document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-elvk');
+    var ks=elvKinds(), tw=ks.filter(function(t){ return ELV_SRC[t]; }), cu=ks.filter(function(t){ return elvIsCustom(t); }), no=ks.filter(function(t){ return !ELV_SRC[t] && !elvIsCustom(t); });
+    Object.keys((r&&r.k)||{}).forEach(function(t){ if(tw.indexOf(t)<0 && ELV_SRC[t]) tw.push(t); });
+    Object.keys((r&&r.c)||{}).forEach(function(t){ if(cu.indexOf(t)<0 && elvIsCustom(t)) cu.push(t); });
+    var tab=document.getElementById('gvtxElvTab'), cus=document.getElementById('gvtxElvCus'); if(!tab || !cus) return;
+    var sig=n+'|'+tw.join(',')+'|'+cu.join(',')+'|'+all+'|'+JSON.stringify((r&&r.k)||{})+'|'+JSON.stringify((r&&r.c)||{});
+    var foc=document.activeElement && document.activeElement.getAttribute && (document.activeElement.getAttribute('data-elvk') || document.activeElement.getAttribute('data-elvc'));
     if(!force && sig===ELV.sig) return; if(foc && !force) return; ELV.sig=sig;
+    var inS='padding:1px 2px;border-radius:4px;border:1px solid #555;background:#111;color:#EDEADF;font:inherit';
     var h='<div data-notr style="display:grid;grid-template-columns:1fr 38px 34px 40px;gap:2px 4px;align-items:center;font-size:11px">'
       +'<span data-notr style="opacity:.6">enemy</span><span data-notr style="opacity:.6">lvl</span><span data-notr style="opacity:.6;text-align:right">HP</span><span data-notr style="opacity:.6;text-align:right">hit</span>';
-    tw.forEach(function(t){ var own=(r && r.k && r.k[t]!=null)? r.k[t] : '', L=elvOf(t, n), hp=(L!=null)? elvHp(t, L) : null, hit=(L!=null)? elvDmg(t, L) : null;
-      h+='<span data-notr title="'+t+' = the green '+ELV_TWIN[t]+'">'+(ELV_NAME[t]||t)+'</span>'
-        +'<input data-notr data-elvk="'+t+'" type="number" min="0" max="100" step="1" value="'+own+'" placeholder="'+(all!=null? all : '—')+'" style="width:36px;padding:1px 2px;border-radius:4px;border:1px solid #555;background:#111;color:#EDEADF;font:inherit">'
+    tw.forEach(function(t){ var own=(r && r.k && r.k[t]!=null)? r.k[t] : '', L=elvOf(t, n), hp=(L!=null)? elvHp(t, L) : null, hit=(L!=null)? elvDmg(t, L) : null, s=ELV_SRC[t];
+      var from=ELV_FROM[t] || ('the green '+(s.u||'')), tip=t+' = '+from+((s.v||s.p) && L!=null? ' at '+elvTier(L)+' plates' : '');
+      h+='<span data-notr title="'+tip+'">'+(ELV_NAME[t]||t)+'</span>'
+        +'<input data-notr data-elvk="'+t+'" type="number" min="0" max="100" step="1" value="'+own+'" placeholder="'+(all!=null? all : '—')+'" style="width:36px;'+inS+'">'
         +'<span data-notr style="text-align:right">'+(hp!=null? hp : '<span style="opacity:.5">own</span>')+'</span>'
         +'<span data-notr style="text-align:right"'+(ELV_KNOCK[t]? ' title="its hits are knockdowns in the campaign, as in the game: the level sets its HP"' : '')+'>'+(ELV_KNOCK[t]? '<span style="opacity:.75">knock</span>' : (hit!=null? (hit>0? hit.toFixed(2) : '—') : '<span style="opacity:.5">own</span>'))+'</span>'; });
     h+='</div>';
-    if(!tw.length) h='<div data-notr style="opacity:.6">no enemy with a green twin on this level</div>';
+    if(!tw.length) h='<div data-notr style="opacity:.6">no leveled enemy on this level</div>';
     tab.innerHTML=h;
-    var nn=document.getElementById('gvtxElvNo'); if(nn) nn.textContent=no.length? ('Their own numbers (no green twin): '+no.map(function(t){ return fname(t); }).join(', ')) : '';
+    var hc='';
+    if(cu.length){ hc='<div data-notr style="margin-top:6px;opacity:.8;font-size:11px">Typed in (HP · a hit):</div><div data-notr style="display:grid;grid-template-columns:1fr 54px 44px;gap:2px 4px;align-items:center;font-size:11px">';
+      cu.forEach(function(t){ var c=(r && r.c && r.c[t]) || {}, ownHp=elvOwnHp(t);
+        hc+='<span data-notr title="'+t+'">'+elvBossName(t)+'</span>'
+          +'<input data-notr data-elvc="'+t+'" data-f="hp" type="number" min="1" step="1" value="'+(c.hp!=null? c.hp : '')+'" placeholder="'+(ownHp!=null? ownHp : 'own')+'" style="width:52px;'+inS+'">'
+          +'<input data-notr data-elvc="'+t+'" data-f="dmg" type="number" min="0" step="0.5" value="'+(c.dmg!=null? c.dmg : '')+'" placeholder="own" style="width:42px;'+inS+'">'; });
+      hc+='</div>'; }
+    cus.innerHTML=hc;
+    var nn=document.getElementById('gvtxElvNo'); if(nn) nn.textContent=no.length? ('Their own numbers (no source): '+no.map(function(t){ return fname(t); }).join(', ')) : '';
   }
   setInterval(function(){ elvRender(0); }, 900);
   function mountWaveUI(){
@@ -2521585,6 +2521660,7 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.jofb) GVT.jofb=jofbRead; }catc
     // CARD-LTE: the enemy's LEVEL (0-100) on the level you are in: GVTX.elv(40) all kinds · GVTX.elv(45,'tanmg') one kind · GVTX.elv(null) OFF · GVTX.elv() read
     elv: function(L, type){ if(arguments.length) elvSet(L, type||null); return elvRead(); },
     stats: function(L){ return elvTable(L); },
+    custom: function(type, hp, dmg){ if(arguments.length>1) elvSetC(type, hp, dmg); return elvRead().custom; },   // the giant's / a boss's typed-in HP and hit: GVTX.custom('giant', 900, 12) · GVTX.custom('giant', null, null) = his own
     foe: function(){ return 'replaced by the enemy LEVEL (CARD-LTE, Wyatt 12/11): GVTX.elv(40) | GVTX.elv(45,"tanmg") | GVTX.elv(null) = OFF'; },
     level: function(n){ try{ if(typeof startCampaign==='function'){ startCampaign(n|0); return 'at level '+(n|0); } }catch(e){ return 'err '+e; } },
     all: function(n){ var c = setAll(n); return 'set '+c+' characters to level '+Math.max(0,Math.min(100,n|0)); },
@@ -2521603,7 +2521679,7 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.jofb) GVT.jofb=jofbRead; }catc
       (S.foes||[]).forEach(function(f){ if(f.type===t) f.def=Object.assign({}, f.def, { spd:+val }); });   // apply to live foes now
       return t+' move speed set to '+val+' on this level (base '+((typeof FDEF==='object'&&FDEF[t])?FDEF[t].spd:'?')+'). Lock it in OLN_TUNE['+(S.levelN||'?')+'].spd to ship.';
     }catch(e){ return 'err '+e; } },
-    help: function(){ return 'GVTX.all(80) | GVTX.level(250) | GVTX.rank("bazooka",60) | GVTX.spd("sn",40) enemy move speed | GVTX.elv(40) enemy level (GVTX.elv(45,"tanmg") one kind, GVTX.elv(null) off) | GVTX.stats(40) what each enemy gets | GVTX.roster({rifleman:40}) | GVTX.player(100) | GVTX.maxAll()'; }
+    help: function(){ return 'GVTX.all(80) | GVTX.level(250) | GVTX.rank("bazooka",60) | GVTX.spd("sn",40) enemy move speed | GVTX.elv(40) enemy level (GVTX.elv(45,"tanmg") one kind, GVTX.elv(null) off) | GVTX.custom("giant",900,12) a boss HP and hit | GVTX.stats(40) what each enemy gets | GVTX.roster({rifleman:40}) | GVTX.player(100) | GVTX.maxAll()'; }
   };
   console.log('[gvtx] dev helper ready — GVTX.help()');
 })();
