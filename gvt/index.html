@@ -1604808,6 +1604808,9 @@ function kodRead(o){ o=o||{}; const R={ cv:GVT_CV, on:kodOn()? 1 : 0, bf:kodBfOn
 
 
 
+
+
+
 function ncb17Err(w,e){ NCB17.err++; if(NCB17.e.length<300) NCB17.e+=w+':'+String(e && e.message || e).slice(0,80)+' '; }
 function ncb17Ball(){ return !!(NCB17.on && NCB.on && S.park && S.park.id==='nut' && S.park.cfg===S.cfg && !S.bf && !S.coop); }
 function ncb17Tall(){ return Math.sqrt(Math.max(1, +NCB17.grow || 1)); }
@@ -1604826,6 +1604829,10 @@ function ncb17One(c){
   const per=Math.floor(g.n/L.length); let extra=g.n-per*L.length;
   const lines=L.map(o=>{ const k=per+(extra>0? 1 : 0); if(extra>0) extra--; return Object.assign({}, g, { n:k, e:(o.side<0? 'right-top' : 'right-bottom'), ncb17L:o.side, ncb17J:o.j }); }).filter(q=>q.n>0);
   const gi=w0.groups.indexOf(g); if(gi<0) return c; w0.groups.splice(gi, 1, ...lines);   
+  return c; }
+function ncb17First(c){   
+  if(!c || !c.waves || !c.waves.length || !(NCB17.first>1)) return c;
+  for(const g of c.waves[0].groups) if(g.f!=='boss' && g.n>0) g.n=Math.max(1, Math.round(g.n*NCB17.first));
   return c; }
 function ncb17Seat(g,f0){   
   const y0=(S.tanBase && S.tanBase.y>0)? S.tanBase.y : WORLD_H/2, F=Math.max(1, NCB17.files|0), Y=foeBandY(y0+(g.ncb17L<0? -NCB17.up : NCB17.dn)+((g.ncb17J|0)-(F-1)/2)*NCB17.fileGap);
@@ -1702026,7 +1702033,7 @@ let BFQ=null;
 
 
 
-let GVT_CV='38.33';
+let GVT_CV='38.34';
 let NX_CAP_MUL=4;
 
 
@@ -2532765,8 +2532772,11 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.kod) GVT.kod=kodRead; }catch(e
 
 
 
+
+
+
 var NCB17={ on:(function(){ try{ const q=/[?&]ncb17=([01])/.exec(location.search||''); if(q){ if(q[1]==='0') localStorage.setItem('gvt_ncb17','0'); else localStorage.removeItem('gvt_ncb17'); } return localStorage.getItem('gvt_ncb17')==='0'? 0 : 1; }catch(e){ return 1; } })(),
-  one:1, x:2, up:120, dn:130, files:1, fileGap:38,   
+  one:1, x:2, up:120, dn:130, files:1, fileGap:38, first:2,   
   king:1, at:0.5, grow:10, eatT:2.1, bites:3, growT:1.5, guard:1, reach:1,   
   robe:{ first:5, every:7, n:1, nBig:2, cap:4, total:40, near:240, t:'tanrifle' },   
   n:{ lines:0, snack:0, bites:0, grown:0, robe:0 }, err:0, e:'' };
@@ -2532835,8 +2532845,12 @@ var NCB17={ on:(function(){ try{ const q=/[?&]ncb17=([01])/.exec(location.search
 
 
 
+
+
+
+
 try{
-  { const p0=parkCfgNut; parkCfgNut=function(n){ const c=p0.apply(this, arguments); try{ if(NCB17.on && NCB17.one && NCB.on && !S.coop && !S.bf && !(typeof coopLaunching!=='undefined' && coopLaunching) && Math.max(1, Math.min(parkLevels('nut'), n|0))===1) ncb17One(c); }catch(e){ ncb17Err('one',e); } return c; }; }   
+  { const p0=parkCfgNut; parkCfgNut=function(n){ const c=p0.apply(this, arguments); try{ if(NCB17.on && NCB.on && !S.coop && !S.bf && !(typeof coopLaunching!=='undefined' && coopLaunching)){ if(NCB17.one && Math.max(1, Math.min(parkLevels('nut'), n|0))===1) ncb17One(c); else ncb17First(c); } }catch(e){ ncb17Err('one',e); } return c; }; }   
   { const s0=spawnGroup; spawnGroup=function(g,wk9){ const f0=S.forms.length, r=s0.apply(this, arguments); try{ if(g && g.ncb17L && ncb17Ball()) ncb17Seat(g,f0); }catch(e){ ncb17Err('seat',e); } return r; }; }   
   { const b0=bbsFormGoal; bbsFormGoal=function(fo,dt){ if(fo && fo.ncb17Y!=null && NCB17.on) return { x:T.x, y:fo.ncb17Y }; return b0.apply(this, arguments); }; }   
   { const d0=ncbDropTick; ncbDropTick=function(dt){ const r=d0.apply(this, arguments); try{ ncb17Tick(dt); }catch(e){ ncb17Err('tick',e); } return r; }; }   
@@ -2532848,7 +2532862,7 @@ try{
   { const h0=rxmFloor; rxmFloor=function(f){ try{ if(f && f.ncb17 && NCB17.guard && ncb17Held(f)){ const K=f.ncb17; if(f.hp<K.hp0){ f.hp=K.hp0; ncb17Shrug(f,K); } return true; } }catch(e){ ncb17Err('guard',e); } return h0.apply(this, arguments); }; }   
   { const w0=drawFoe; drawFoe=function(f){ const r=w0.apply(this, arguments); try{ if(f && f.ncb17 && f.ncb17.ph==='eat' && ncb17Held(f)) ncb17Cheese(f); }catch(e){ ncb17Err('paint',e); } return r; }; }   
 }catch(e){ ncb17Err('lay',e); }
-const NCB17_RANGE={ one:[0,1], x:[1,10], up:[0,400], dn:[0,400], files:[1,4], fileGap:[10,120], king:[0,1], at:[0.05,0.95], grow:[1,100], eatT:[0.2,10], bites:[1,12], growT:[0.2,10], guard:[0,1], reach:[0,1] }, NCB17_RROBE={ first:[0,60], every:[0.5,60], n:[0,12], nBig:[0,12], cap:[0,40], total:[0,400], near:[0,1200] };
+const NCB17_RANGE={ one:[0,1], x:[1,10], first:[1,10], up:[0,400], dn:[0,400], files:[1,4], fileGap:[10,120], king:[0,1], at:[0.05,0.95], grow:[1,100], eatT:[0.2,10], bites:[1,12], growT:[0.2,10], guard:[0,1], reach:[0,1] }, NCB17_RROBE={ first:[0,60], every:[0.5,60], n:[0,12], nBig:[0,12], cap:[0,40], total:[0,400], near:[0,1200] };
 
 
 
@@ -2534440,8 +2534454,7 @@ if(BJ1212_8.on){
 
 
 
-try{ if(window.GVT && !GVT.bj1212_8) GVT.bj1212_8=bj1212_8Read; }catch(e){}
-setTimeout(function(){ try{ if(window.GVT && !GVT.bj1212_8) GVT.bj1212_8=bj1212_8Read; }catch(e){} }, 0);</script><script type="text/x-gvt-part">'use strict';
+try{ if(window.GVT && !GVT.bj1212_8) GVT.bj1212_8=bj1212_8Read; }catch(e){}</script><script type="text/x-gvt-part">'use strict';
 
 
 
@@ -2828461,6 +2828474,13 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.bj1212_8) GVT.bj1212_8=bj1212_
 
 
 
+
+
+
+
+
+
+setTimeout(function(){ try{ if(window.GVT && !GVT.bj1212_8) GVT.bj1212_8=bj1212_8Read; }catch(e){} }, 0);
 
 
 
