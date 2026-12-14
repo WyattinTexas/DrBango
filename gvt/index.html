@@ -1603463,7 +1603463,7 @@ function cwdRead(u){ const m=u? CWD_M.get(u) : null; return { cv:(typeof GVT_CV=
 
 
 
-
+function elvMortarDmg(L){ L=Math.max(0,+L||0); const d0=+((UDEF.mortar||{}).dmg)||1.65; return (L<=50)? d0+(13-d0)*L/50 : 13+(26-13)*(L-50)/50; }
 
 
 
@@ -1603522,7 +1603522,7 @@ function elvSargeBag(w, L){ const ck=w+'|'+L; if(Object.prototype.hasOwnProperty
   catch(e){ elvErr('bag '+w, e); b=null; }
   finally{ if(had.w) M.sargeWeapon=sw; else delete M.sargeWeapon; if(had.u) M.sargeUnlocked=su; else delete M.sargeUnlocked; if(had.s) M.soul=so; else delete M.soul; if(M.outfit) M.outfit.wear=wr; }
   ELV.sc[ck]=b; return b; }
-function elvDmg(t, L){ const s=ELV_SRC[t]; if(!s || L==null) return 0; try{   
+function elvDmg(t, L){ const s=ELV_SRC[t]; if(!s || L==null) return 0; try{   if(t==='tanmortar') return elvMortarDmg(L);   if(s.v && typeof tkdFace==='function' && tkdFace(s.v)){ const Tq=elvTier(L); return tkdDmgAt(s.v, Tq, (s.v==='tank3')? Tq : 0); }       
     if(s.u){ const d=+((UDEF[s.u]||{}).dmg)||0; return (d>0)? d*upMulR(s.u, L) : 0; }
     if(s.w){ const b=elvSargeBag(s.w, L); return b? b.dmg : 0; }
     if(s.p) return (+((UDEF.rifleman||{}).dmg)||0)*upMulR('rifleman', L)*((typeof DF2==='object' && DF2 && DF2.dmgX)? DF2.dmgX : 1);
@@ -1702333,7 +1702333,7 @@ let BFQ=null;
 
 
 
-let GVT_CV='38.40';
+let GVT_CV='38.41';
 let NX_CAP_MUL=4;
 
 
@@ -2531784,14 +2531784,14 @@ var ELV={ dev:(function(){ try{ const q=/[?&]elv=([^&#]*)/.exec(location.search|
   const W=(name, mk)=>{ try{ const f=window[name]; if(typeof f!=='function'){ ELV.miss.push(name); return; } ELV.old[name]=f; window[name]=mk(f); }catch(e){ ELV.miss.push(name); } };
   W('spawnFoe', o=>function(){ const f=o.apply(this, arguments); try{ if(f) elvStamp(f); }catch(e){ elvErr('stamp', e); } return f; });   
   W('tanHit', o=>function(u, fx, fy, src, fire9){   
-    if(!src || typeof src!=='object' || src.dsmRaw || !u || (src.elvL==null && !src.elvC)) return o.apply(this, arguments);
+    if(!src || typeof src!=='object' || (src.dsmRaw && !(ELV.splash===src && src.elvL!=null && ELV_SRC[src.type])) || !u || (src.elvL==null && !src.elvC)) return o.apply(this, arguments);    
     let D=0; try{ if(!S.bf) D=elvBlow(src); }catch(e){ D=0; } if(!(D>0)) return o.apply(this, arguments);
     if(src.type==='tanrifle' && u.type==='mgunner' && typeof MG_RIFLE_RESIST==='number') D*=MG_RIFLE_RESIST;   
     const r=elvLand(o, this, arguments, u, src, D); if(!r) return o.apply(this, arguments); ELV.n.hits++; return r.v; });
   W('foeSplash', o=>function(x, y, R, src){ const s0=ELV.splash; ELV.splash=(src && typeof src==='object' && src.type)? src : null; try{ return o.apply(this, arguments); } finally{ ELV.splash=s0; } });   
   W('knock', o=>function(u, sx, sy, rolled){   
     try{ if(!rolled && u && !u.dead && typeof S==='object' && S && !S.bf && !(u.def && u.def.vehicle)){ const r0=elvRow(elvKey());
-        if(r0 && r0.cn){ const f=ELV.splash || elvFoeAt(sx, sy); if(f && f.elvC && f.elvC.dmg>0){ const r=elvLand(tanHit, this, [u, sx, sy, f], u, f, f.elvC.dmg); if(r){ ELV.n.blows++; return r.v; } } } } }
+        if(r0){ let f=ELV.splash || elvFoeAt(sx, sy); if(!f){ try{ const kk=String((typeof KODS==='object' && KODS && KODS.ctx && KODS.ctx.u===u && KODS.ctx.k) || '').split('.')[0]; if(kk && ELV_SRC[kk]){ let bf=null, bd=1e9; for(const g of S.foes){ if(!g || g.dead || g.type!==kk) continue; const d=Math.hypot(g.x-sx, g.y-sy); if(d<bd){ bd=d; bf=g; } } f=bf || { type:kk, elvL:elvLv(r0, kk) }; } }catch(e){ f=null; } }       if(f && f.elvL!=null && ELV_SRC[f.type] && !u.falling && !u.kbMount && u.hp==null){ const D=elvDmg(f.type, f.elvL); if(D>0){ const r=elvLand(tanHit, this, [u, sx, sy, f], u, f, D); if(r){ ELV.n.blows++; return r.v; } } }       if(r0.cn && f && f.elvC && f.elvC.dmg>0){ const r=elvLand(tanHit, this, [u, sx, sy, f], u, f, f.elvC.dmg); if(r){ ELV.n.blows++; return r.v; } } } } }
     catch(e){ elvErr('knock', e); }
     return o.apply(this, arguments); });
   W('hndWants', o=>function(nm, D, a){ try{ const key=elvDoorKey(nm, a); if(key && elvRow(key)){ ELV.n.page++; return false; } }catch(e){ elvErr('door', e); } return o.apply(this, arguments); });   
@@ -2534829,11 +2534829,10 @@ if(BJ1212_8.on){
    ['nemesisLineup', function(f0){ return function(){ return bj1212_8Swap(f0.apply(this, arguments), 'nem'); }; }],
    ['awayLineup', function(f0){ return function(){ return bj1212_8Swap(f0.apply(this, arguments), 'away'); }; }]].forEach(function(w){ const name=w[0];
     try{ const f0=(typeof window[name]==='function')? window[name] : null; if(!f0){ BJ1212_8.miss.push(name); return; }
-      const f1=w[1](f0); window[name]=f1; if(window[name]!==f1){ BJ1212_8.miss.push(name+' (kept)'); return; } BJ1212_8.wraps[name]=f0; }catch(e){ bj1212_8Err('wrap '+name, e); BJ1212_8.miss.push(name); } }); }
+      const f1=w[1](f0); window[name]=f1; if(window[name]!==f1){ BJ1212_8.miss.push(name+' (kept)'); return; } BJ1212_8.wraps[name]=f0; }catch(e){ bj1212_8Err('wrap '+name, e); BJ1212_8.miss.push(name); } }); }</script><script type="text/x-gvt-part">'use strict';
 
 
 
-try{ if(window.GVT && !GVT.bj1212_8) GVT.bj1212_8=bj1212_8Read; }catch(e){}</script><script type="text/x-gvt-part">'use strict';
 
 
 
@@ -2828874,10 +2828873,7 @@ try{ if(window.GVT && !GVT.bj1212_8) GVT.bj1212_8=bj1212_8Read; }catch(e){}</scr
 
 
 
-
-
-
-
+try{ if(window.GVT && !GVT.bj1212_8) GVT.bj1212_8=bj1212_8Read; }catch(e){}
 setTimeout(function(){ try{ if(window.GVT && !GVT.bj1212_8) GVT.bj1212_8=bj1212_8Read; }catch(e){} }, 0);
 
 
