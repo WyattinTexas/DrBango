@@ -2831252,7 +2831252,7 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.rah2) GVT.rah2=rah2Read; }catc
   // 12/13 Skylar: crawler gone (Wyatt removed them; every crawler in a wave is replaced by a machine gunner when the level loads), V2 Jeep added,
   // the Dogfighter V1 (skyfighter) and the Dogfighter V2 (skyace) fly as their own air group; the campaign's bosses come from bossList() (every boss a campaign level fields, 1-300).
   var ADD_MEN=['tanrifle','tanmg','officer','tansniper','tanpistol2','tanshotgun','tanflame','tanmortar','tangrenadier','tanbazooka','tanradio','tanmedic','tancommando','tanspy','clicksweeper'];
-  var ADD_VEH=['jeep','jeepv2','tankv2','bigtank'], ADD_AIR=['skyfighter','skyace'], AIR={ skyfighter:1, skyace:1 };
+  var ADD_VEH=(/[?&]v1t=0(&|$)/.test(location.search)? ['jeep','jeepv2','tankv2','bigtank'] : ['jeep','jeepv2','tank','tankv2','bigtank'])   /* CARD-FEY part 3 V1T (jumpr 6210, Wyatt 12/15/2026): the V1 Tank in the + unit list (it showed only where a level had one); off ?v1t=0 */, ADD_AIR=['skyfighter','skyace'], AIR={ skyfighter:1, skyace:1 };
   var ADDABLE=ADD_MEN.concat(ADD_VEH, ADD_AIR, ['giant']);
   var FRIEND={tanrifle:'Rifleman',tanmg:'M.Gunner',crawler:'Crawler',officer:'Officer',tansniper:'Sniper',tanpistol2:'Turncoat',tanshotgun:'Shotgun',tanflame:'Flame',tanmortar:'Mortar',tangrenadier:'Grenadier',tanbazooka:'Bazooka',tanradio:'Radio',tanmedic:'Medic',tancommando:'Commando',tanspy:'Spy',clicksweeper:'Sweeper',jeep:'Jeep',jeepv2:'V2 Jeep',tank:'V1 Tank',tankv2:'V2 Tank',bigtank:'V3 Tank',bigtank2:'V3 Tank',cmdtank:'Command Tank',skyfighter:'Dogfighter V1',skyace:'Dogfighter V2',giant:'Giant'};
   function fname(t){ if(FRIEND[t]) return FRIEND[t]; var b=bossOf(t); return b? b.name : t; }
@@ -2831281,6 +2831281,7 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.rah2) GVT.rah2=rah2Read; }catc
   // importing the same file twice gives the same result.
   var ED_KEY='gvtx_edits_v1', ED_WHO='gvtx_editor', ED=null;   // ED = the fight on screen: {key,cfg,gk,off,base,baseObst,draft}
   var ED_LOCAL=/(^|\.)localhost$|^127\.0\.0\.1$/.test(location.hostname);
+  var LDJ_ON=!/[?&]ldj=0(&|$)/.test(location.search);   // CARD-FEY part 2 LDJ (jumpr 6210, Wyatt 12/15/2026: "update our level editor so our editors could load in a JSON. That way, we can load in each other's levels before deploying them live."): Import shows on every address; its Load puts the ticked levels in THIS browser as your own changes (no server); Save into the game and Remove stay localhost only. Off: ?ldj=0
   function edAll(){ try{ var o=JSON.parse(localStorage.getItem(ED_KEY)||'{}'); return (o&&typeof o==='object')? o : {}; }catch(e){ return {}; } }
   function edPut(k,e){ var A=edAll(); if(e) A[k]=e; else delete A[k]; try{ localStorage.setItem(ED_KEY, JSON.stringify(A)); }catch(err){} LVT_C=null; edCountShow(); }
   function edKey(c){ return c? (c.park? c.park+':'+c.n : String(c.n)) : null; }
@@ -2831623,7 +2831624,8 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.rah2) GVT.rah2=rah2Read; }catc
     var use=IMP.filter(function(it){ return it.use; }); edSort(use.map(function(it){ return it.key; })).forEach(function(k,i){ use.filter(function(it){ return it.key===k; })[0].ord=i; });
     use.sort(function(a,b){ return a.ord-b.ord; });
     var rows=use.map(function(it){ var bad=edCheck(it.key,it.e), src=edSrc(it.key), notes=[];
-      if(src) notes.push('replaces what is saved now: '+edSummary(src));
+      if(src) notes.push((ED_LOCAL? 'replaces what is saved now: ' : 'plays over what is saved now: ')+edSummary(src));
+      if(LDJ_ON && edAll()[it.key]) notes.push('this browser has your own change to this level: Load replaces it');
       if(it.build && cv && it.build!==cv) notes.push('made on game '+it.build+' (this tester is '+cv+')');
       if(it.dup>1) notes.push('in '+it.dup+' files: using the newest');
       if(it.old) notes.push('one-level export: obstacles and enemy level only (wave changes in it cannot be read)');
@@ -2831636,23 +2831638,32 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.rah2) GVT.rah2=rah2Read; }catc
         +(bad.length? '<br><span style="color:#ff9a8a">Can\'t import: '+esc(bad.join('; '))+'</span>' : '')+'</span></label>'; }).join('');
     var saved=edSort(Object.keys((typeof LVL_EDIT==='object' && LVL_EDIT) || {}));
     card.innerHTML='<div style="font-weight:700;font-size:15px;margin-bottom:4px">Import level changes</div>'
-      +'<div style="opacity:.8;margin-bottom:8px">Pick one or more files from the Export button (or paste one). Check the list, then save: the levels are written into the game file and play that way from then on.</div>'
+      +'<div style="opacity:.8;margin-bottom:8px">'+(ED_LOCAL? 'Pick one or more files from the Export button (or paste one). Check the list, then save: the levels are written into the game file and play that way from then on.'+(LDJ_ON? ' Or load them into this browser only, to try them first.' : '') : 'Pick one or more files from the Export button (or paste one). Check the list, then load: the levels play in this browser as your own changes (a reload keeps them, Export lists them, its Undo forgets them). Nothing is saved into the game from here.')+'</div>'
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><input id="gvtxImFile" type="file" multiple accept=".json,application/json" style="font:inherit;color:#edeadf"></div>'
       +'<textarea id="gvtxImText" placeholder="…or paste a file\'s text here" style="width:100%;height:60px;box-sizing:border-box;background:#11140d;color:#cfe;border:1px solid #333;border-radius:6px;font:12px/1.4 ui-monospace,monospace;padding:6px"></textarea>'
       +'<div style="text-align:right;margin:4px 0 8px"><button id="gvtxImRead" style="'+btnS()+';padding:5px 10px">Read pasted text</button></div>'
       +(msg? '<div id="gvtxImMsg" style="margin:6px 0;padding:6px 8px;border-radius:6px;background:#2b3020">'+msg+'</div>' : '')
       +(use.length? rows : '<div style="opacity:.6;padding:6px 0">No files read yet.</div>')
       +'<div style="margin-top:10px;display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap">'
-      +(use.length? '<button id="gvtxImSave" style="'+btnS('#3a6ea5')+';padding:7px 12px">Save ticked levels into the game</button>' : '')
+      +((use.length && LDJ_ON)? '<button id="gvtxImLoad" title="the ticked levels become your own changes in this browser (nothing is saved into the game)" style="'+btnS(ED_LOCAL? '#3a5a2e' : '#3a6ea5')+';padding:7px 12px">Load ticked levels into this browser</button>' : '')+((use.length && ED_LOCAL)? '<button id="gvtxImSave" style="'+btnS('#3a6ea5')+';padding:7px 12px">Save ticked levels into the game</button>' : '')
       +'<button id="gvtxImClose" style="'+btnS()+';padding:7px 12px">Close</button></div>'
       +'<div style="margin-top:14px;border-top:1px solid #3a4030;padding-top:8px"><b>Saved in the game now</b> <span style="opacity:.6">('+saved.length+')</span>'
       +(saved.length? saved.map(function(k){ var s=LVL_EDIT[k]; return '<div style="display:flex;gap:8px;align-items:center;padding:3px 0"><span style="flex:1">'+esc(edLabel(k))+' <span style="opacity:.65">'+esc(edSummary(s))+(s.by? ' · '+esc(s.by) : '')+'</span></span>'
-        +'<button data-unsave="'+esc(k)+'" title="remove this level\'s saved changes from the game file (it goes back to how it is built)" style="'+btnS('#5a2e2e')+';padding:3px 7px">Remove</button></div>'; }).join('') : '<div style="opacity:.6">none</div>')+'</div>';
+        +(ED_LOCAL? '<button data-unsave="'+esc(k)+'" title="remove this level\'s saved changes from the game file (it goes back to how it is built)" style="'+btnS('#5a2e2e')+';padding:3px 7px">Remove</button>' : '')+'</div>'; }).join('') : '<div style="opacity:.6">none</div>')+'</div>';
     var q=function(id){ return card.querySelector(id); };
     q('#gvtxImFile').onchange=function(){ var fs=[].slice.call(this.files||[]), left=fs.length, errs=[], got=[]; if(!left) return;
       fs.forEach(function(f){ var r=new FileReader(); r.onload=function(){ try{ got=got.concat(edParse(String(r.result), f.name)); }catch(e){ errs.push(f.name+': '+e.message); } if(--left===0){ impAdd(got); if(errs.length) renderImport(esc(errs.join(' · '))); } }; r.readAsText(f); }); };
     q('#gvtxImRead').onclick=function(){ var t=q('#gvtxImText').value.trim(); if(!t) return; try{ impAdd(edParse(t,'pasted')); }catch(e){ renderImport('Could not read the pasted text: '+esc(e.message)); } };
     q('#gvtxImClose').onclick=function(){ ov.style.display='none'; };
+    if(q('#gvtxImLoad')) q('#gvtxImLoad').onclick=function(){   // CARD-FEY part 2 LDJ: the ticked levels become this browser's own changes (what the other editor's Export carried); no server
+      var me=this, ks=[].slice.call(card.querySelectorAll('.gvtxImK')).filter(function(c){ return c.checked && !c.disabled; }).map(function(c){ return c.value; }); if(!ks.length) return;
+      var A=edAll(), row=function(k){ var it=use.filter(function(o){ return o.key===k; })[0], e=edClean(it.e)||{}; delete e.by; if(!e.at) e.at=it.at||new Date().toISOString(); if(e.build==null) e.build=it.build||''; return e; },
+        bare=function(x){ var y=Object.assign({}, x||{}); delete y.at; delete y.build; return canon(y); }, mine=ks.filter(function(k){ return A[k] && bare(A[k])!==bare(row(k)); });
+      if(mine.length && me.getAttribute('data-sure')!=='1'){ me.setAttribute('data-sure','1'); me.textContent='Replace your own change'+(mine.length>1? 's' : '')+' to '+mine.map(function(k){ return edLabel(k); }).join(', ')+'? Sure?'; return; }
+      var here=!!(ED && !ED.dead && ks.indexOf(ED.key)>=0); if(here) edStop();   // the level on screen: stopped first, so the next edSync cannot write the old fight over the loaded row
+      ks.forEach(function(k){ edPut(k, row(k)); }); if(here) gvtxRestart(true);
+      IMP=IMP.filter(function(it){ return ks.indexOf(it.key)<0; });
+      renderImport('Loaded '+ks.length+' level'+(ks.length===1? '' : 's')+' into this browser ✓ '+esc(ks.map(function(k){ return edLabel(k); }).join(', '))+(here? ' · the level on screen restarted with it' : '')+'. They play as your own changes: Export lists them, its Undo forgets them.'); };
     if(q('#gvtxImSave')) q('#gvtxImSave').onclick=function(){ var ks=[].slice.call(card.querySelectorAll('.gvtxImK')).filter(function(c){ return c.checked && !c.disabled; }).map(function(c){ return c.value; });
       if(!ks.length) return; var L={}; use.forEach(function(it){ if(ks.indexOf(it.key)>=0) L[it.key]=Object.assign({}, it.e, { by:it.by||edWho()||'tester' }); });
       this.textContent='Saving…'; edPost(L, function(err, n){ if(err){ renderImport('Save failed: '+esc(err)); return; } IMP=IMP.filter(function(it){ return ks.indexOf(it.key)<0; }); renderImport('Saved '+n+' level'+(n===1?'':'s')+' into the game ✓'); }); };
@@ -2832096,7 +2832107,7 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.rah2) GVT.rah2=rah2Read; }catc
       box.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px;align-items:center;position:sticky;top:0;z-index:1;background:rgb(24,27,21);border-radius:8px 8px 0 0">'
         +'<button id="gvtxWaveToggle" style="'+btnS('#4a5a35')+';padding:4px 8px">Waves ▾</button>'
         +'<button id="gvtxExportBtn" title="every level you changed, in one file" style="'+btnS('#3a6ea5')+';padding:4px 8px">Export</button>'
-        +(ED_LOCAL? '<button id="gvtxImportBtn" title="read exported files into the game" style="'+btnS('#3a5a6e')+';padding:4px 8px">Import</button>' : '')
+        +((ED_LOCAL || LDJ_ON)? '<button id="gvtxImportBtn" title="'+(ED_LOCAL? 'read exported files into the game' : 'load level files (.json) from the other editors into this browser')+'" style="'+btnS('#3a5a6e')+';padding:4px 8px">Import</button>' : '')
         +'<button id="gvtxElvToggle" data-notr style="'+btnS('#5a4a2e')+';padding:4px 8px">Enemy LVL ▾</button>'
         +'<button id="gvtxLvtToggle" data-notr title="toy box HP, map background, night, star challenges, tide" style="'+btnS('#4a3a5a')+';padding:4px 8px">Level ▾</button>'
         +'<button id="gvtxCollapse" data-notr title="fold the Waves, Enemy LVL and Level panels away (each opens again from its button)" style="'+btnS('#3a3f33')+';padding:4px 7px;margin-left:auto">▴</button></div>'
@@ -2832109,7 +2832120,7 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.rah2) GVT.rah2=rah2Read; }catc
       wtg.onclick=function(){ waveShow(!open); };
       // 12/13 Skylar: one button folds every panel away
       box.querySelector('#gvtxCollapse').onclick=function(){ waveShow(false); if(box.__elvShow) box.__elvShow(false); var lb=box.querySelector('#gvtxLvtBody'); if(lb) lb.style.display='none'; lvtRender(); fitLeftBox(); };
-      box.querySelector('#gvtxExportBtn').onclick=showExport; if(ED_LOCAL) box.querySelector('#gvtxImportBtn').onclick=showImport; edCountShow();
+      box.querySelector('#gvtxExportBtn').onclick=showExport; if(ED_LOCAL || LDJ_ON) box.querySelector('#gvtxImportBtn').onclick=showImport; edCountShow();
       body.addEventListener('click', waveClick); body.addEventListener('change', waveChange);
       elvMount(box); lvtMount(box);
     }
