@@ -2843343,6 +2843343,23 @@ setTimeout(()=>{ try{ if(typeof GVT==='object' && GVT && !GVT.fld) GVT.fld=fldRi
   // --- Obstacle palette: drag terrain obstacles onto the field mid-match ---
   function terr(){ var t=(typeof S==='object'&&S&&S.cfg&&S.cfg.terrain)||null; if(!t) return null;
     t.rocks=t.rocks||[]; t.ponds=t.ponds||[]; t.pits=t.pits||[]; return t; }
+  // CARD-FEY part 4 MNE (jumpr 6210, Wyatt 12/15/2026: "allow the player to add more mines or move the mines around. Currently, we are unable to move or delete the mines, or even add them"):
+  // the level's mines (the game's jax: S.mines with jx) come from the OBSTACLES strip (Mine, Big Mine), drag to move (a level's own mine moved = erased where it stood + placed where it
+  // is dropped) and go with the eraser; kept as obst {k:'mine',x,y,big} (the normal-width map's space, like rocks) and obstDel {k:'mine',x,y}. ED.mines = the placed list (a mine that
+  // blows up in play stays in the level's changes). The game lays no k:'mine': this harness does as each level starts. Off: ?mne=0 (the editing; mines in a level's changes still play)
+  var MNE_ON=!/[?&]mne=0(&|$)/.test(location.search);
+  function mneGkOff(){ return { gk:(ED && !ED.dead && ED.gk) || 1, off:(ED && !ED.dead && ED.off) || 0 }; }
+  function mneAdd(x, y, big, rec){ try{ if(!(typeof S==='object' && S && S.mines)) return null; var q=mneGkOff();
+      if(!rec){ rec={ x:Math.round(x/q.gk), y:Math.round(y-q.off) }; if(big) rec.big=1; }
+      if(ED && !ED.dead) (ED.mines=ED.mines||[]).push(rec);
+      var m={ owner:null, side:'jax', seat:null, x:Math.round(rec.x*q.gk), y:rec.y+q.off, armT:0, big:!!rec.big, sl:false, jx:true, __gvtx:1, __mne:rec }; S.mines.push(m); return m; }catch(e){ return null; } }
+  function mneSet(list){ try{ if(!(typeof S==='object' && S && S.mines)) return; for(var i=S.mines.length-1;i>=0;i--){ if(S.mines[i] && S.mines[i].__gvtx) S.mines.splice(i,1); } if(ED && !ED.dead) ED.mines=[];
+      (list||[]).forEach(function(o){ if(o && o.k==='mine' && isFinite(o.x) && isFinite(o.y)){ var rec={ x:Math.round(+o.x), y:Math.round(+o.y) }; if(o.big) rec.big=1; mneAdd(0, 0, false, rec); } }); }catch(e){} }
+  function mneNow(){ return ((ED && !ED.dead && ED.mines) || []).map(function(r){ var o={ k:'mine', x:r.x, y:r.y }; if(r.big) o.big=1; return o; }); }
+  function mneAt(wx, wy){ try{ if(!MNE_ON || !(typeof S==='object' && S && S.mines)) return null; for(var i=S.mines.length-1;i>=0;i--){ var m=S.mines[i]; if(!m || !m.jx) continue;
+      if(Math.hypot(wx-m.x, wy-m.y) < 14+8) return { arr:S.mines, idx:i, obj:m, kind:'mines' }; } }catch(e){} return null; }
+  function mneGone(m){ try{ if(m && m.__mne && ED && ED.mines){ var j=ED.mines.indexOf(m.__mne); if(j>=0) ED.mines.splice(j,1); } }catch(e){} }
+  function mneOwnToPlaced(m){ if(!m || m.__gvtx) return; obstDelAdd('mines', m); var q=mneGkOff(), rec={ x:Math.round(m.x/q.gk), y:Math.round(m.y-q.off) }; if(m.big) rec.big=1; m.__gvtx=1; m.__mne=rec; if(ED && !ED.dead) (ED.mines=ED.mines||[]).push(rec); }
   var OBST=[
     {k:'crate', label:'Crate', apply:function(x,y){ var t=terr(); if(t) t.rocks.push({x:x,y:y,r:26,art:'crate',__gvtx:1}); }},
     {k:'boulder', label:'Boulder', apply:function(x,y){ var t=terr(); if(t) t.rocks.push({x:x,y:y,r:24,art:'clod',__gvtx:1}); }},
@@ -2843350,8 +2843367,10 @@ setTimeout(()=>{ try{ if(typeof GVT==='object' && GVT && !GVT.fld) GVT.fld=fldRi
     {k:'pond', label:'Pond', apply:function(x,y){ var t=terr(); if(t) t.ponds.push({x:x,y:y,rx:46,ry:30,__gvtx:1}); }},
     {k:'pit', label:'Tan Pit', apply:function(x,y){ var t=terr(); if(t) t.pits.push({x:x,y:y,r:40,own:'tan',__gvtx:1}); }},
     {k:'pit0', label:'Empty Pit', apply:function(x,y){ var t=terr(); if(t) t.pits.push({x:x,y:y,r:40,own:'none',__gvtx:1}); }}
-  ];
-  function obstClear(){ try{ var t=terr(); if(!t) return;
+  ].concat(MNE_ON? [   // CARD-FEY part 4 MNE
+    {k:'mine', label:'Mine', apply:function(x,y){ mneAdd(x,y,false); edSync(); }},
+    {k:'bigmine', label:'Big Mine', apply:function(x,y){ mneAdd(x,y,true); edSync(); }} ] : []);
+  function obstClear(){ try{ mneSet([]); var t=terr(); if(!t) return;
     ['rocks','ponds','pits'].forEach(function(key){ t[key]=(t[key]||[]).filter(function(o){ return !o.__gvtx; }); }); }catch(e){} }
   function obstDragStart(ob, startEv, btn){
     startEv.preventDefault(); var sx=startEv.clientX, sy=startEv.clientY, moved=false, g=null;
@@ -2843408,13 +2843427,15 @@ setTimeout(()=>{ try{ if(typeof GVT==='object' && GVT && !GVT.fld) GVT.fld=fldRi
   // ERASING THE LEVEL'S OWN OBSTACLES (Skylar 12/13): the eraser also takes a rock / pond / pit the level starts with; each one erased is
   // kept with the level's changes as obstDel [{k,x,y}] (the normal-width map's space, like placed obstacles), applied again when the level
   // (re)starts here, and carried by Export / Import / Save level. NOTE: the live game does not read obstDel yet (needs a game change).
-  function obstDelNorm(kind, o){ var gk=(ED && ED.gk)||1, off=(ED && ED.off)||0; return (kind==='rocks')? { k:'rock', x:Math.round(o.x/gk), y:Math.round(o.y-off) } : { k:(kind==='ponds')? 'pond' : 'pit', x:Math.round(o.x), y:Math.round(o.y) }; }
+  function obstDelNorm(kind, o){ var gk=(ED && ED.gk)||1, off=(ED && ED.off)||0; return (kind==='mines')? { k:'mine', x:Math.round(o.x/gk), y:Math.round(o.y-off) } : (kind==='rocks')? { k:'rock', x:Math.round(o.x/gk), y:Math.round(o.y-off) } : { k:(kind==='ponds')? 'pond' : 'pit', x:Math.round(o.x), y:Math.round(o.y) }; }
   function obstDelApply(list){ try{ var t=terr(); if(!t || !list || !list.length) return 0; var n=0;
-      list.forEach(function(d){ var key=(d.k==='rock')? 'rocks' : (d.k==='pond')? 'ponds' : 'pits', arr=t[key]||[];
+      list.forEach(function(d){ if(d && d.k==='mine'){ for(var mi=0;mi<S.mines.length;mi++){ var mo=S.mines[mi]; if(!mo || !mo.jx || mo.__gvtx) continue; var mq=obstDelNorm('mines', mo); if(Math.abs(mq.x-d.x)<=3 && Math.abs(mq.y-d.y)<=3){ S.mines.splice(mi,1); n++; break; } } return; }   // CARD-FEY part 4 MNE
+        var key=(d.k==='rock')? 'rocks' : (d.k==='pond')? 'ponds' : 'pits', arr=t[key]||[];
         for(var i=0;i<arr.length;i++){ var o=arr[i]; if(o.__gvtx) continue; var q=obstDelNorm(key, o); if(Math.abs(q.x-d.x)<=3 && Math.abs(q.y-d.y)<=3){ arr.splice(i,1); n++; break; } } });
       return n; }catch(e){ return 0; } }
   function obstDelAdd(kind, o){ if(!ED || ED.dead) return; ED.obstDel=ED.obstDel||[]; var q=obstDelNorm(kind, o); if(!ED.obstDel.some(function(d){ return d.k===q.k && d.x===q.x && d.y===q.y; })) ED.obstDel.push(q); edSync(); }
   function obstacleAt(wx,wy,any){
+    var mh=mneAt(wx,wy); if(mh) return mh;   // CARD-FEY part 4 MNE: a mine (the level's own or placed) comes first: it drags, or the eraser takes it
     var t=terr(); if(!t) return null;
     var groups=[['pits',t.pits],['ponds',t.ponds],['rocks',t.rocks]];
     for(var gi=0;gi<groups.length;gi++){ var arr=groups[gi][1]||[];
@@ -2843436,10 +2843457,11 @@ setTimeout(()=>{ try{ if(typeof GVT==='object' && GVT && !GVT.fld) GVT.fld=fldRi
         ev.preventDefault(); ev.stopPropagation();
         var cv=document.getElementById('cv'); if(!cv) return; var r=cv.getBoundingClientRect();
         var w=cvWorld(ev.clientX,ev.clientY,r); var h=obstacleAt(w.x,w.y,ERASER);
-        if(ERASER){ if(h){ if(!h.obj.__gvtx) obstDelAdd(h.kind, h.obj); h.arr.splice(h.idx,1); } return; }
+        if(ERASER){ if(h){ if(!h.obj.__gvtx) obstDelAdd(h.kind, h.obj); if(h.kind==='mines') mneGone(h.obj); h.arr.splice(h.idx,1); if(h.kind==='mines') edSync(); } return; }
         if(!h) return;
-        var o=h.obj;
-        function mv(e){ var r2=cv.getBoundingClientRect(); var ww=cvWorld(e.clientX,e.clientY,r2); o.x=ww.x; o.y=ww.y; }
+        var o=h.obj, sx0=ev.clientX, sy0=ev.clientY;   // CARD-FEY part 4 MNE: a level's own mine, once really moved (5 px), is erased where it stood and placed where it goes
+        function mv(e){ if(h.kind==='mines' && !o.__gvtx){ if(Math.abs(e.clientX-sx0)<5 && Math.abs(e.clientY-sy0)<5) return; mneOwnToPlaced(o); }
+          var r2=cv.getBoundingClientRect(); var ww=cvWorld(e.clientX,e.clientY,r2); o.x=ww.x; o.y=ww.y; if(o.__mne){ var q2=mneGkOff(); o.__mne.x=Math.round(o.x/q2.gk); o.__mne.y=Math.round(o.y-q2.off); } }
         function up(){ document.removeEventListener('pointermove',mv,true); document.removeEventListener('pointerup',up,true); }
         document.addEventListener('pointermove',mv,true); document.addEventListener('pointerup',up,true);
       }, true);
@@ -2843467,7 +2843489,7 @@ setTimeout(()=>{ try{ if(typeof GVT==='object' && GVT && !GVT.fld) GVT.fld=fldRi
   // 12/13 Skylar: crawler gone (Wyatt removed them; every crawler in a wave is replaced by a machine gunner when the level loads), V2 Jeep added,
   // the Dogfighter V1 (skyfighter) and the Dogfighter V2 (skyace) fly as their own air group; the campaign's bosses come from bossList() (every boss a campaign level fields, 1-300).
   var ADD_MEN=['tanrifle','tanmg','officer','tansniper','tanpistol2','tanshotgun','tanflame','tanmortar','tangrenadier','tanbazooka','tanradio','tanmedic','tancommando','tanspy','clicksweeper'];
-  var ADD_VEH=['jeep','jeepv2','tankv2','bigtank'], ADD_AIR=['skyfighter','skyace'], AIR={ skyfighter:1, skyace:1 };
+  var ADD_VEH=(/[?&]v1t=0(&|$)/.test(location.search)? ['jeep','jeepv2','tankv2','bigtank'] : ['jeep','jeepv2','tank','tankv2','bigtank'])   /* CARD-FEY part 3 V1T (jumpr 6210, Wyatt 12/15/2026): the V1 Tank in the + unit list (it showed only where a level had one); off ?v1t=0 */, ADD_AIR=['skyfighter','skyace'], AIR={ skyfighter:1, skyace:1 };
   var ADDABLE=ADD_MEN.concat(ADD_VEH, ADD_AIR, ['giant']);
   var FRIEND={tanrifle:'Rifleman',tanmg:'M.Gunner',crawler:'Crawler',officer:'Officer',tansniper:'Sniper',tanpistol2:'Turncoat',tanshotgun:'Shotgun',tanflame:'Flame',tanmortar:'Mortar',tangrenadier:'Grenadier',tanbazooka:'Bazooka',tanradio:'Radio',tanmedic:'Medic',tancommando:'Commando',tanspy:'Spy',clicksweeper:'Sweeper',jeep:'Jeep',jeepv2:'V2 Jeep',tank:'V1 Tank',tankv2:'V2 Tank',bigtank:'V3 Tank',bigtank2:'V3 Tank',cmdtank:'Command Tank',skyfighter:'Dogfighter V1',skyace:'Dogfighter V2',giant:'Giant'};
   function fname(t){ if(FRIEND[t]) return FRIEND[t]; var b=bossOf(t); return b? b.name : t; }
@@ -2843496,6 +2843518,7 @@ setTimeout(()=>{ try{ if(typeof GVT==='object' && GVT && !GVT.fld) GVT.fld=fldRi
   // importing the same file twice gives the same result.
   var ED_KEY='gvtx_edits_v1', ED_WHO='gvtx_editor', ED=null;   // ED = the fight on screen: {key,cfg,gk,off,base,baseObst,draft}
   var ED_LOCAL=/(^|\.)localhost$|^127\.0\.0\.1$/.test(location.hostname);
+  var LDJ_ON=!/[?&]ldj=0(&|$)/.test(location.search);   // CARD-FEY part 2 LDJ (jumpr 6210, Wyatt 12/15/2026: "update our level editor so our editors could load in a JSON. That way, we can load in each other's levels before deploying them live."): Import shows on every address; its Load puts the ticked levels in THIS browser as your own changes (no server); Save into the game and Remove stay localhost only. Off: ?ldj=0
   function edAll(){ try{ var o=JSON.parse(localStorage.getItem(ED_KEY)||'{}'); return (o&&typeof o==='object')? o : {}; }catch(e){ return {}; } }
   function edPut(k,e){ var A=edAll(); if(e) A[k]=e; else delete A[k]; try{ localStorage.setItem(ED_KEY, JSON.stringify(A)); }catch(err){} LVT_C=null; edCountShow(); }
   function edKey(c){ return c? (c.park? c.park+':'+c.n : String(c.n)) : null; }
@@ -2843514,8 +2843537,9 @@ setTimeout(()=>{ try{ if(typeof GVT==='object' && GVT && !GVT.fld) GVT.fld=fldRi
     (t.rocks||[]).forEach(function(o){ if(o.__gvtx) out.push({k:'rock',x:Math.round(o.x/gk),y:Math.round(o.y-off),r:o.r||26,art:o.art||'crate'}); });
     (t.ponds||[]).forEach(function(o){ if(o.__gvtx) out.push({k:'pond',x:Math.round(o.x),y:Math.round(o.y),rx:o.rx||46,ry:o.ry||30}); });
     (t.pits||[]).forEach(function(o){ if(o.__gvtx) out.push({k:'pit',x:Math.round(o.x),y:Math.round(o.y),r:o.r||40,own:o.own||'tan'}); });
+    out=out.concat(mneNow());   // CARD-FEY part 4 MNE
     return out; }
-  function edObstSet(list){ var t=terr(); if(!t||!ED) return; var gk=ED.gk, off=ED.off;
+  function edObstSet(list){ var t=terr(); if(!t||!ED) return; var gk=ED.gk, off=ED.off; mneSet((list||[]).filter(function(o){ return o && o.k==='mine'; }));   // CARD-FEY part 4 MNE
     ['rocks','ponds','pits'].forEach(function(k){ t[k]=(t[k]||[]).filter(function(o){ return !o.__gvtx; }); });
     (list||[]).forEach(function(o){ if(o.k==='rock') t.rocks.push({x:Math.round(o.x*gk),y:o.y+off,r:o.r||26,art:o.art||'crate',__gvtx:1});
       else if(o.k==='pond') t.ponds.push({x:o.x,y:o.y,rx:o.rx||46,ry:o.ry||30,__gvtx:1});
@@ -2843528,6 +2843552,7 @@ setTimeout(()=>{ try{ if(typeof GVT==='object' && GVT && !GVT.fld) GVT.fld=fldRi
     var d=edAll()[k]||null, src0=edSrc(k)||{};
     // a raid tier: the game reads LVL_EDIT for campaign and park levels only, so the saved changes are laid on here, as the base
     if(isParkKey(k) && gvtxRaidOf(k.split(':')[0])){ if(Array.isArray(src0.waves) && src0.waves.length) S.cfg.waves=edClean(src0.waves); if(Array.isArray(src0.obst)) edObstSet(src0.obst); }
+    ED.mines=[]; if(!(isParkKey(k) && gvtxRaidOf(k.split(':')[0])) && Array.isArray(src0.obst)) mneSet(src0.obst.filter(function(o){ return o && o.k==='mine'; }));   // CARD-FEY part 4 MNE: the game lays no k:'mine': the saved row's mines go on here, as the base
     var w0=edClean(S.cfg.waves||[]); ED.base=canon(w0); ED.baseObst=canon(edObstNow());
     if(d && Array.isArray(d.waves) && d.waves.length){ ED.draft=edClean(d.waves); noCrawlers(ED.draft); S.cfg.waves=edClean(ED.draft); } else ED.draft=w0;
     // built-in obstacles erased (12/13): the game file's saved list is the base; this browser's list (absolute) replaces it; both are applied here, since the game itself does not read obstDel yet
@@ -2843808,7 +2843833,7 @@ setTimeout(()=>{ try{ if(typeof GVT==='object' && GVT && !GVT.fld) GVT.fld=fldRi
     if(!e || typeof e!=='object') return ['empty'];
     if(e.waves!=null){ if(!Array.isArray(e.waves)) bad.push('waves is not a list'); else e.waves.forEach(function(w,i){ (w&&w.groups||[]).forEach(function(g){ if(!g || typeof FDEF!=='object' || !FDEF[g.t]) bad.push('wave '+(i+1)+': unknown enemy "'+(g&&g.t)+'"'); }); if(!w || !Array.isArray(w.groups)) bad.push('wave '+(i+1)+' has no groups'); }); }
     if(e.obst!=null && !Array.isArray(e.obst)) bad.push('obstacles is not a list');
-    if(e.obstDel!=null && (!Array.isArray(e.obstDel) || e.obstDel.some(function(o){ return !o || ['rock','pond','pit'].indexOf(o.k)<0 || !isFinite(o.x) || !isFinite(o.y); }))) bad.push('erased obstacles is not a list of rock/pond/pit');
+    if(e.obstDel!=null && (!Array.isArray(e.obstDel) || e.obstDel.some(function(o){ return !o || ['rock','pond','pit','mine'].indexOf(o.k)<0 || !isFinite(o.x) || !isFinite(o.y); }))) bad.push('erased obstacles is not a list of rock/pond/pit/mine');
     if(e.say!=null && (typeof e.say!=='object' || Object.keys(e.say).some(function(q){ return !/^(?:[1-9]|[1-7]\d|80)$/.test(q) || typeof e.say[q]!=='string'; }))) bad.push('Sarge lines must be wave number: text');
     if(e.lvl!=null && !(e.lvl>=0 && e.lvl<=elvMax())) bad.push('enemy level out of 0-'+elvMax());
     for(var t in (e.lvlK||{})){ if(!ELV_SRC[t]) bad.push('no level for "'+t+'"'); else if(!(e.lvlK[t]>=0 && e.lvlK[t]<=elvMax())) bad.push(t+' level out of 0-'+elvMax()); }
@@ -2843838,7 +2843863,8 @@ setTimeout(()=>{ try{ if(typeof GVT==='object' && GVT && !GVT.fld) GVT.fld=fldRi
     var use=IMP.filter(function(it){ return it.use; }); edSort(use.map(function(it){ return it.key; })).forEach(function(k,i){ use.filter(function(it){ return it.key===k; })[0].ord=i; });
     use.sort(function(a,b){ return a.ord-b.ord; });
     var rows=use.map(function(it){ var bad=edCheck(it.key,it.e), src=edSrc(it.key), notes=[];
-      if(src) notes.push('replaces what is saved now: '+edSummary(src));
+      if(src) notes.push((ED_LOCAL? 'replaces what is saved now: ' : 'plays over what is saved now: ')+edSummary(src));
+      if(LDJ_ON && edAll()[it.key]) notes.push('this browser has your own change to this level: Load replaces it');
       if(it.build && cv && it.build!==cv) notes.push('made on game '+it.build+' (this tester is '+cv+')');
       if(it.dup>1) notes.push('in '+it.dup+' files: using the newest');
       if(it.old) notes.push('one-level export: obstacles and enemy level only (wave changes in it cannot be read)');
@@ -2843851,23 +2843877,32 @@ setTimeout(()=>{ try{ if(typeof GVT==='object' && GVT && !GVT.fld) GVT.fld=fldRi
         +(bad.length? '<br><span style="color:#ff9a8a">Can\'t import: '+esc(bad.join('; '))+'</span>' : '')+'</span></label>'; }).join('');
     var saved=edSort(Object.keys((typeof LVL_EDIT==='object' && LVL_EDIT) || {}));
     card.innerHTML='<div style="font-weight:700;font-size:15px;margin-bottom:4px">Import level changes</div>'
-      +'<div style="opacity:.8;margin-bottom:8px">Pick one or more files from the Export button (or paste one). Check the list, then save: the levels are written into the game file and play that way from then on.</div>'
+      +'<div style="opacity:.8;margin-bottom:8px">'+(ED_LOCAL? 'Pick one or more files from the Export button (or paste one). Check the list, then save: the levels are written into the game file and play that way from then on.'+(LDJ_ON? ' Or load them into this browser only, to try them first.' : '') : 'Pick one or more files from the Export button (or paste one). Check the list, then load: the levels play in this browser as your own changes (a reload keeps them, Export lists them, its Undo forgets them). Nothing is saved into the game from here.')+'</div>'
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><input id="gvtxImFile" type="file" multiple accept=".json,application/json" style="font:inherit;color:#edeadf"></div>'
       +'<textarea id="gvtxImText" placeholder="…or paste a file\'s text here" style="width:100%;height:60px;box-sizing:border-box;background:#11140d;color:#cfe;border:1px solid #333;border-radius:6px;font:12px/1.4 ui-monospace,monospace;padding:6px"></textarea>'
       +'<div style="text-align:right;margin:4px 0 8px"><button id="gvtxImRead" style="'+btnS()+';padding:5px 10px">Read pasted text</button></div>'
       +(msg? '<div id="gvtxImMsg" style="margin:6px 0;padding:6px 8px;border-radius:6px;background:#2b3020">'+msg+'</div>' : '')
       +(use.length? rows : '<div style="opacity:.6;padding:6px 0">No files read yet.</div>')
       +'<div style="margin-top:10px;display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap">'
-      +(use.length? '<button id="gvtxImSave" style="'+btnS('#3a6ea5')+';padding:7px 12px">Save ticked levels into the game</button>' : '')
+      +((use.length && LDJ_ON)? '<button id="gvtxImLoad" title="the ticked levels become your own changes in this browser (nothing is saved into the game)" style="'+btnS(ED_LOCAL? '#3a5a2e' : '#3a6ea5')+';padding:7px 12px">Load ticked levels into this browser</button>' : '')+((use.length && ED_LOCAL)? '<button id="gvtxImSave" style="'+btnS('#3a6ea5')+';padding:7px 12px">Save ticked levels into the game</button>' : '')
       +'<button id="gvtxImClose" style="'+btnS()+';padding:7px 12px">Close</button></div>'
       +'<div style="margin-top:14px;border-top:1px solid #3a4030;padding-top:8px"><b>Saved in the game now</b> <span style="opacity:.6">('+saved.length+')</span>'
       +(saved.length? saved.map(function(k){ var s=LVL_EDIT[k]; return '<div style="display:flex;gap:8px;align-items:center;padding:3px 0"><span style="flex:1">'+esc(edLabel(k))+' <span style="opacity:.65">'+esc(edSummary(s))+(s.by? ' · '+esc(s.by) : '')+'</span></span>'
-        +'<button data-unsave="'+esc(k)+'" title="remove this level\'s saved changes from the game file (it goes back to how it is built)" style="'+btnS('#5a2e2e')+';padding:3px 7px">Remove</button></div>'; }).join('') : '<div style="opacity:.6">none</div>')+'</div>';
+        +(ED_LOCAL? '<button data-unsave="'+esc(k)+'" title="remove this level\'s saved changes from the game file (it goes back to how it is built)" style="'+btnS('#5a2e2e')+';padding:3px 7px">Remove</button>' : '')+'</div>'; }).join('') : '<div style="opacity:.6">none</div>')+'</div>';
     var q=function(id){ return card.querySelector(id); };
     q('#gvtxImFile').onchange=function(){ var fs=[].slice.call(this.files||[]), left=fs.length, errs=[], got=[]; if(!left) return;
       fs.forEach(function(f){ var r=new FileReader(); r.onload=function(){ try{ got=got.concat(edParse(String(r.result), f.name)); }catch(e){ errs.push(f.name+': '+e.message); } if(--left===0){ impAdd(got); if(errs.length) renderImport(esc(errs.join(' · '))); } }; r.readAsText(f); }); };
     q('#gvtxImRead').onclick=function(){ var t=q('#gvtxImText').value.trim(); if(!t) return; try{ impAdd(edParse(t,'pasted')); }catch(e){ renderImport('Could not read the pasted text: '+esc(e.message)); } };
     q('#gvtxImClose').onclick=function(){ ov.style.display='none'; };
+    if(q('#gvtxImLoad')) q('#gvtxImLoad').onclick=function(){   // CARD-FEY part 2 LDJ: the ticked levels become this browser's own changes (what the other editor's Export carried); no server
+      var me=this, ks=[].slice.call(card.querySelectorAll('.gvtxImK')).filter(function(c){ return c.checked && !c.disabled; }).map(function(c){ return c.value; }); if(!ks.length) return;
+      var A=edAll(), row=function(k){ var it=use.filter(function(o){ return o.key===k; })[0], e=edClean(it.e)||{}; delete e.by; if(!e.at) e.at=it.at||new Date().toISOString(); if(e.build==null) e.build=it.build||''; return e; },
+        bare=function(x){ var y=Object.assign({}, x||{}); delete y.at; delete y.build; return canon(y); }, mine=ks.filter(function(k){ return A[k] && bare(A[k])!==bare(row(k)); });
+      if(mine.length && me.getAttribute('data-sure')!=='1'){ me.setAttribute('data-sure','1'); me.textContent='Replace your own change'+(mine.length>1? 's' : '')+' to '+mine.map(function(k){ return edLabel(k); }).join(', ')+'? Sure?'; return; }
+      var here=!!(ED && !ED.dead && ks.indexOf(ED.key)>=0); if(here) edStop();   // the level on screen: stopped first, so the next edSync cannot write the old fight over the loaded row
+      ks.forEach(function(k){ edPut(k, row(k)); }); if(here) gvtxRestart(true);
+      IMP=IMP.filter(function(it){ return ks.indexOf(it.key)<0; });
+      renderImport('Loaded '+ks.length+' level'+(ks.length===1? '' : 's')+' into this browser ✓ '+esc(ks.map(function(k){ return edLabel(k); }).join(', '))+(here? ' · the level on screen restarted with it' : '')+'. They play as your own changes: Export lists them, its Undo forgets them.'); };
     if(q('#gvtxImSave')) q('#gvtxImSave').onclick=function(){ var ks=[].slice.call(card.querySelectorAll('.gvtxImK')).filter(function(c){ return c.checked && !c.disabled; }).map(function(c){ return c.value; });
       if(!ks.length) return; var L={}; use.forEach(function(it){ if(ks.indexOf(it.key)>=0) L[it.key]=Object.assign({}, it.e, { by:it.by||edWho()||'tester' }); });
       this.textContent='Saving…'; edPost(L, function(err, n){ if(err){ renderImport('Save failed: '+esc(err)); return; } IMP=IMP.filter(function(it){ return ks.indexOf(it.key)<0; }); renderImport('Saved '+n+' level'+(n===1?'':'s')+' into the game ✓'); }); };
@@ -2844311,7 +2844346,7 @@ setTimeout(()=>{ try{ if(typeof GVT==='object' && GVT && !GVT.fld) GVT.fld=fldRi
       box.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px;align-items:center;position:sticky;top:0;z-index:1;background:rgb(24,27,21);border-radius:8px 8px 0 0">'
         +'<button id="gvtxWaveToggle" style="'+btnS('#4a5a35')+';padding:4px 8px">Waves ▾</button>'
         +'<button id="gvtxExportBtn" title="every level you changed, in one file" style="'+btnS('#3a6ea5')+';padding:4px 8px">Export</button>'
-        +(ED_LOCAL? '<button id="gvtxImportBtn" title="read exported files into the game" style="'+btnS('#3a5a6e')+';padding:4px 8px">Import</button>' : '')
+        +((ED_LOCAL || LDJ_ON)? '<button id="gvtxImportBtn" title="'+(ED_LOCAL? 'read exported files into the game' : 'load level files (.json) from the other editors into this browser')+'" style="'+btnS('#3a5a6e')+';padding:4px 8px">Import</button>' : '')
         +'<button id="gvtxElvToggle" data-notr style="'+btnS('#5a4a2e')+';padding:4px 8px">Enemy LVL ▾</button>'
         +'<button id="gvtxLvtToggle" data-notr title="toy box HP, map background, night, star challenges, tide" style="'+btnS('#4a3a5a')+';padding:4px 8px">Level ▾</button>'
         +'<button id="gvtxCollapse" data-notr title="fold the Waves, Enemy LVL and Level panels away (each opens again from its button)" style="'+btnS('#3a3f33')+';padding:4px 7px;margin-left:auto">▴</button></div>'
@@ -2844324,7 +2844359,7 @@ setTimeout(()=>{ try{ if(typeof GVT==='object' && GVT && !GVT.fld) GVT.fld=fldRi
       wtg.onclick=function(){ waveShow(!open); };
       // 12/13 Skylar: one button folds every panel away
       box.querySelector('#gvtxCollapse').onclick=function(){ waveShow(false); if(box.__elvShow) box.__elvShow(false); var lb=box.querySelector('#gvtxLvtBody'); if(lb) lb.style.display='none'; lvtRender(); fitLeftBox(); };
-      box.querySelector('#gvtxExportBtn').onclick=showExport; if(ED_LOCAL) box.querySelector('#gvtxImportBtn').onclick=showImport; edCountShow();
+      box.querySelector('#gvtxExportBtn').onclick=showExport; if(ED_LOCAL || LDJ_ON) box.querySelector('#gvtxImportBtn').onclick=showImport; edCountShow();
       body.addEventListener('click', waveClick); body.addEventListener('change', waveChange);
       elvMount(box); lvtMount(box);
     }

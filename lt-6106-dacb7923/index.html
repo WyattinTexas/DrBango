@@ -2831128,6 +2831128,23 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.rah2) GVT.rah2=rah2Read; }catc
   // --- Obstacle palette: drag terrain obstacles onto the field mid-match ---
   function terr(){ var t=(typeof S==='object'&&S&&S.cfg&&S.cfg.terrain)||null; if(!t) return null;
     t.rocks=t.rocks||[]; t.ponds=t.ponds||[]; t.pits=t.pits||[]; return t; }
+  // CARD-FEY part 4 MNE (jumpr 6210, Wyatt 12/15/2026: "allow the player to add more mines or move the mines around. Currently, we are unable to move or delete the mines, or even add them"):
+  // the level's mines (the game's jax: S.mines with jx) come from the OBSTACLES strip (Mine, Big Mine), drag to move (a level's own mine moved = erased where it stood + placed where it
+  // is dropped) and go with the eraser; kept as obst {k:'mine',x,y,big} (the normal-width map's space, like rocks) and obstDel {k:'mine',x,y}. ED.mines = the placed list (a mine that
+  // blows up in play stays in the level's changes). The game lays no k:'mine': this harness does as each level starts. Off: ?mne=0 (the editing; mines in a level's changes still play)
+  var MNE_ON=!/[?&]mne=0(&|$)/.test(location.search);
+  function mneGkOff(){ return { gk:(ED && !ED.dead && ED.gk) || 1, off:(ED && !ED.dead && ED.off) || 0 }; }
+  function mneAdd(x, y, big, rec){ try{ if(!(typeof S==='object' && S && S.mines)) return null; var q=mneGkOff();
+      if(!rec){ rec={ x:Math.round(x/q.gk), y:Math.round(y-q.off) }; if(big) rec.big=1; }
+      if(ED && !ED.dead) (ED.mines=ED.mines||[]).push(rec);
+      var m={ owner:null, side:'jax', seat:null, x:Math.round(rec.x*q.gk), y:rec.y+q.off, armT:0, big:!!rec.big, sl:false, jx:true, __gvtx:1, __mne:rec }; S.mines.push(m); return m; }catch(e){ return null; } }
+  function mneSet(list){ try{ if(!(typeof S==='object' && S && S.mines)) return; for(var i=S.mines.length-1;i>=0;i--){ if(S.mines[i] && S.mines[i].__gvtx) S.mines.splice(i,1); } if(ED && !ED.dead) ED.mines=[];
+      (list||[]).forEach(function(o){ if(o && o.k==='mine' && isFinite(o.x) && isFinite(o.y)){ var rec={ x:Math.round(+o.x), y:Math.round(+o.y) }; if(o.big) rec.big=1; mneAdd(0, 0, false, rec); } }); }catch(e){} }
+  function mneNow(){ return ((ED && !ED.dead && ED.mines) || []).map(function(r){ var o={ k:'mine', x:r.x, y:r.y }; if(r.big) o.big=1; return o; }); }
+  function mneAt(wx, wy){ try{ if(!MNE_ON || !(typeof S==='object' && S && S.mines)) return null; for(var i=S.mines.length-1;i>=0;i--){ var m=S.mines[i]; if(!m || !m.jx) continue;
+      if(Math.hypot(wx-m.x, wy-m.y) < 14+8) return { arr:S.mines, idx:i, obj:m, kind:'mines' }; } }catch(e){} return null; }
+  function mneGone(m){ try{ if(m && m.__mne && ED && ED.mines){ var j=ED.mines.indexOf(m.__mne); if(j>=0) ED.mines.splice(j,1); } }catch(e){} }
+  function mneOwnToPlaced(m){ if(!m || m.__gvtx) return; obstDelAdd('mines', m); var q=mneGkOff(), rec={ x:Math.round(m.x/q.gk), y:Math.round(m.y-q.off) }; if(m.big) rec.big=1; m.__gvtx=1; m.__mne=rec; if(ED && !ED.dead) (ED.mines=ED.mines||[]).push(rec); }
   var OBST=[
     {k:'crate', label:'Crate', apply:function(x,y){ var t=terr(); if(t) t.rocks.push({x:x,y:y,r:26,art:'crate',__gvtx:1}); }},
     {k:'boulder', label:'Boulder', apply:function(x,y){ var t=terr(); if(t) t.rocks.push({x:x,y:y,r:24,art:'clod',__gvtx:1}); }},
@@ -2831135,8 +2831152,10 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.rah2) GVT.rah2=rah2Read; }catc
     {k:'pond', label:'Pond', apply:function(x,y){ var t=terr(); if(t) t.ponds.push({x:x,y:y,rx:46,ry:30,__gvtx:1}); }},
     {k:'pit', label:'Tan Pit', apply:function(x,y){ var t=terr(); if(t) t.pits.push({x:x,y:y,r:40,own:'tan',__gvtx:1}); }},
     {k:'pit0', label:'Empty Pit', apply:function(x,y){ var t=terr(); if(t) t.pits.push({x:x,y:y,r:40,own:'none',__gvtx:1}); }}
-  ];
-  function obstClear(){ try{ var t=terr(); if(!t) return;
+  ].concat(MNE_ON? [   // CARD-FEY part 4 MNE
+    {k:'mine', label:'Mine', apply:function(x,y){ mneAdd(x,y,false); edSync(); }},
+    {k:'bigmine', label:'Big Mine', apply:function(x,y){ mneAdd(x,y,true); edSync(); }} ] : []);
+  function obstClear(){ try{ mneSet([]); var t=terr(); if(!t) return;
     ['rocks','ponds','pits'].forEach(function(key){ t[key]=(t[key]||[]).filter(function(o){ return !o.__gvtx; }); }); }catch(e){} }
   function obstDragStart(ob, startEv, btn){
     startEv.preventDefault(); var sx=startEv.clientX, sy=startEv.clientY, moved=false, g=null;
@@ -2831193,13 +2831212,15 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.rah2) GVT.rah2=rah2Read; }catc
   // ERASING THE LEVEL'S OWN OBSTACLES (Skylar 12/13): the eraser also takes a rock / pond / pit the level starts with; each one erased is
   // kept with the level's changes as obstDel [{k,x,y}] (the normal-width map's space, like placed obstacles), applied again when the level
   // (re)starts here, and carried by Export / Import / Save level. NOTE: the live game does not read obstDel yet (needs a game change).
-  function obstDelNorm(kind, o){ var gk=(ED && ED.gk)||1, off=(ED && ED.off)||0; return (kind==='rocks')? { k:'rock', x:Math.round(o.x/gk), y:Math.round(o.y-off) } : { k:(kind==='ponds')? 'pond' : 'pit', x:Math.round(o.x), y:Math.round(o.y) }; }
+  function obstDelNorm(kind, o){ var gk=(ED && ED.gk)||1, off=(ED && ED.off)||0; return (kind==='mines')? { k:'mine', x:Math.round(o.x/gk), y:Math.round(o.y-off) } : (kind==='rocks')? { k:'rock', x:Math.round(o.x/gk), y:Math.round(o.y-off) } : { k:(kind==='ponds')? 'pond' : 'pit', x:Math.round(o.x), y:Math.round(o.y) }; }
   function obstDelApply(list){ try{ var t=terr(); if(!t || !list || !list.length) return 0; var n=0;
-      list.forEach(function(d){ var key=(d.k==='rock')? 'rocks' : (d.k==='pond')? 'ponds' : 'pits', arr=t[key]||[];
+      list.forEach(function(d){ if(d && d.k==='mine'){ for(var mi=0;mi<S.mines.length;mi++){ var mo=S.mines[mi]; if(!mo || !mo.jx || mo.__gvtx) continue; var mq=obstDelNorm('mines', mo); if(Math.abs(mq.x-d.x)<=3 && Math.abs(mq.y-d.y)<=3){ S.mines.splice(mi,1); n++; break; } } return; }   // CARD-FEY part 4 MNE
+        var key=(d.k==='rock')? 'rocks' : (d.k==='pond')? 'ponds' : 'pits', arr=t[key]||[];
         for(var i=0;i<arr.length;i++){ var o=arr[i]; if(o.__gvtx) continue; var q=obstDelNorm(key, o); if(Math.abs(q.x-d.x)<=3 && Math.abs(q.y-d.y)<=3){ arr.splice(i,1); n++; break; } } });
       return n; }catch(e){ return 0; } }
   function obstDelAdd(kind, o){ if(!ED || ED.dead) return; ED.obstDel=ED.obstDel||[]; var q=obstDelNorm(kind, o); if(!ED.obstDel.some(function(d){ return d.k===q.k && d.x===q.x && d.y===q.y; })) ED.obstDel.push(q); edSync(); }
   function obstacleAt(wx,wy,any){
+    var mh=mneAt(wx,wy); if(mh) return mh;   // CARD-FEY part 4 MNE: a mine (the level's own or placed) comes first: it drags, or the eraser takes it
     var t=terr(); if(!t) return null;
     var groups=[['pits',t.pits],['ponds',t.ponds],['rocks',t.rocks]];
     for(var gi=0;gi<groups.length;gi++){ var arr=groups[gi][1]||[];
@@ -2831221,10 +2831242,11 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.rah2) GVT.rah2=rah2Read; }catc
         ev.preventDefault(); ev.stopPropagation();
         var cv=document.getElementById('cv'); if(!cv) return; var r=cv.getBoundingClientRect();
         var w=cvWorld(ev.clientX,ev.clientY,r); var h=obstacleAt(w.x,w.y,ERASER);
-        if(ERASER){ if(h){ if(!h.obj.__gvtx) obstDelAdd(h.kind, h.obj); h.arr.splice(h.idx,1); } return; }
+        if(ERASER){ if(h){ if(!h.obj.__gvtx) obstDelAdd(h.kind, h.obj); if(h.kind==='mines') mneGone(h.obj); h.arr.splice(h.idx,1); if(h.kind==='mines') edSync(); } return; }
         if(!h) return;
-        var o=h.obj;
-        function mv(e){ var r2=cv.getBoundingClientRect(); var ww=cvWorld(e.clientX,e.clientY,r2); o.x=ww.x; o.y=ww.y; }
+        var o=h.obj, sx0=ev.clientX, sy0=ev.clientY;   // CARD-FEY part 4 MNE: a level's own mine, once really moved (5 px), is erased where it stood and placed where it goes
+        function mv(e){ if(h.kind==='mines' && !o.__gvtx){ if(Math.abs(e.clientX-sx0)<5 && Math.abs(e.clientY-sy0)<5) return; mneOwnToPlaced(o); }
+          var r2=cv.getBoundingClientRect(); var ww=cvWorld(e.clientX,e.clientY,r2); o.x=ww.x; o.y=ww.y; if(o.__mne){ var q2=mneGkOff(); o.__mne.x=Math.round(o.x/q2.gk); o.__mne.y=Math.round(o.y-q2.off); } }
         function up(){ document.removeEventListener('pointermove',mv,true); document.removeEventListener('pointerup',up,true); }
         document.addEventListener('pointermove',mv,true); document.addEventListener('pointerup',up,true);
       }, true);
@@ -2831300,8 +2831322,9 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.rah2) GVT.rah2=rah2Read; }catc
     (t.rocks||[]).forEach(function(o){ if(o.__gvtx) out.push({k:'rock',x:Math.round(o.x/gk),y:Math.round(o.y-off),r:o.r||26,art:o.art||'crate'}); });
     (t.ponds||[]).forEach(function(o){ if(o.__gvtx) out.push({k:'pond',x:Math.round(o.x),y:Math.round(o.y),rx:o.rx||46,ry:o.ry||30}); });
     (t.pits||[]).forEach(function(o){ if(o.__gvtx) out.push({k:'pit',x:Math.round(o.x),y:Math.round(o.y),r:o.r||40,own:o.own||'tan'}); });
+    out=out.concat(mneNow());   // CARD-FEY part 4 MNE
     return out; }
-  function edObstSet(list){ var t=terr(); if(!t||!ED) return; var gk=ED.gk, off=ED.off;
+  function edObstSet(list){ var t=terr(); if(!t||!ED) return; var gk=ED.gk, off=ED.off; mneSet((list||[]).filter(function(o){ return o && o.k==='mine'; }));   // CARD-FEY part 4 MNE
     ['rocks','ponds','pits'].forEach(function(k){ t[k]=(t[k]||[]).filter(function(o){ return !o.__gvtx; }); });
     (list||[]).forEach(function(o){ if(o.k==='rock') t.rocks.push({x:Math.round(o.x*gk),y:o.y+off,r:o.r||26,art:o.art||'crate',__gvtx:1});
       else if(o.k==='pond') t.ponds.push({x:o.x,y:o.y,rx:o.rx||46,ry:o.ry||30,__gvtx:1});
@@ -2831314,6 +2831337,7 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.rah2) GVT.rah2=rah2Read; }catc
     var d=edAll()[k]||null, src0=edSrc(k)||{};
     // a raid tier: the game reads LVL_EDIT for campaign and park levels only, so the saved changes are laid on here, as the base
     if(isParkKey(k) && gvtxRaidOf(k.split(':')[0])){ if(Array.isArray(src0.waves) && src0.waves.length) S.cfg.waves=edClean(src0.waves); if(Array.isArray(src0.obst)) edObstSet(src0.obst); }
+    ED.mines=[]; if(!(isParkKey(k) && gvtxRaidOf(k.split(':')[0])) && Array.isArray(src0.obst)) mneSet(src0.obst.filter(function(o){ return o && o.k==='mine'; }));   // CARD-FEY part 4 MNE: the game lays no k:'mine': the saved row's mines go on here, as the base
     var w0=edClean(S.cfg.waves||[]); ED.base=canon(w0); ED.baseObst=canon(edObstNow());
     if(d && Array.isArray(d.waves) && d.waves.length){ ED.draft=edClean(d.waves); noCrawlers(ED.draft); S.cfg.waves=edClean(ED.draft); } else ED.draft=w0;
     // built-in obstacles erased (12/13): the game file's saved list is the base; this browser's list (absolute) replaces it; both are applied here, since the game itself does not read obstDel yet
@@ -2831594,7 +2831618,7 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.rah2) GVT.rah2=rah2Read; }catc
     if(!e || typeof e!=='object') return ['empty'];
     if(e.waves!=null){ if(!Array.isArray(e.waves)) bad.push('waves is not a list'); else e.waves.forEach(function(w,i){ (w&&w.groups||[]).forEach(function(g){ if(!g || typeof FDEF!=='object' || !FDEF[g.t]) bad.push('wave '+(i+1)+': unknown enemy "'+(g&&g.t)+'"'); }); if(!w || !Array.isArray(w.groups)) bad.push('wave '+(i+1)+' has no groups'); }); }
     if(e.obst!=null && !Array.isArray(e.obst)) bad.push('obstacles is not a list');
-    if(e.obstDel!=null && (!Array.isArray(e.obstDel) || e.obstDel.some(function(o){ return !o || ['rock','pond','pit'].indexOf(o.k)<0 || !isFinite(o.x) || !isFinite(o.y); }))) bad.push('erased obstacles is not a list of rock/pond/pit');
+    if(e.obstDel!=null && (!Array.isArray(e.obstDel) || e.obstDel.some(function(o){ return !o || ['rock','pond','pit','mine'].indexOf(o.k)<0 || !isFinite(o.x) || !isFinite(o.y); }))) bad.push('erased obstacles is not a list of rock/pond/pit/mine');
     if(e.say!=null && (typeof e.say!=='object' || Object.keys(e.say).some(function(q){ return !/^(?:[1-9]|[1-7]\d|80)$/.test(q) || typeof e.say[q]!=='string'; }))) bad.push('Sarge lines must be wave number: text');
     if(e.lvl!=null && !(e.lvl>=0 && e.lvl<=elvMax())) bad.push('enemy level out of 0-'+elvMax());
     for(var t in (e.lvlK||{})){ if(!ELV_SRC[t]) bad.push('no level for "'+t+'"'); else if(!(e.lvlK[t]>=0 && e.lvlK[t]<=elvMax())) bad.push(t+' level out of 0-'+elvMax()); }
