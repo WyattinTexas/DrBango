@@ -1610963,6 +1610963,41 @@ function lefRig(o){ try{ if(o && typeof o==='object'){ for(const k of ['swarm','
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function rcfErr(w,x){ RCF.err++; RCF.e=w+': '+String((x&&x.message)||x).slice(0,160); }
 function rcfHost(){ try{ return !!((typeof window.__host==='object' && window.__host) || (typeof HND==='object' && HND && HND.on)); }catch(e){ return true; } }
 function rcfBlock(fo){   
@@ -1610999,9 +1611034,72 @@ function rcfStepTo(f,x,y){
   const dt=LEB.dt, sp=(f.def.spd||40)*(f.spdMul||1)*fzWalk(f)*olgFoeMudX(f), dx=x-f.x, dy=y-f.y, d=Math.hypot(dx,dy); if(!(d>0.5)) return 0;
   let st=null; try{ st=rockSteer(f.x,f.y,x,y,ROCK_PAD_FOE); }catch(e){ st=null; }
   const mv=Math.min(sp*dt, d); f.x+=(st? st.x : dx/d)*mv; f.y+=(st? st.y : dy/d)*mv; if(f.x>W-12) f.x=W-12; return mv; }
+function rcfTier(){   
+  if(RCF.tierX===0 || RCF.tierX===1 || RCF.tierX===2) return RCF.tierX;
+  const c=(S && S.cfg) || null, P=(S && S.coop) || null; if(RCF.cfg===c && RCF.coop===P) return RCF.tier; RCF.cfg=c; RCF.coop=P; let t=2;
+  try{ if(P){ const R=P.members; if(!Array.isArray(R) || !R.length) t=0; else { let lo=0; for(const r of R){ const v=r? hlqCv(r.cv) : 0; if(v && (!lo || v<lo)) lo=v; }   
+        if(lo) t=(lo>=hlqCv(RCF.cv2))? 2 : (lo>=hlqCv(RCF.cv1))? 1 : 0; } } }catch(e){ t=0; rcfErr('tier',e); }
+  RCF.tier=t; RCF.n['t'+t]++; return t; }
+function rcfVol(fo){   
+  return !!(fo && (fo.kind==='redcoat'? rcfBlock(fo) : (fo.kind==='creep' && rcfAny(fo)))); }
+function rcfUnit(fo){ return !!(fo && RCF.unit===1 && rcfVol(fo) && !rcfHost() && lebLive()); }
+function rcfCan(m){   
+  const R=frng(m); if(!(R>0)) return 0; const u=tanPick(m); if(!u) return 0;
+  const d=Math.hypot(u.x-m.x,u.y-m.y); return (d<=R*RCF.close)? 2 : (d<=R*LEB.k)? 1 : 0; }
+function rcfWants(m,dir){   
+  const R=frng(m); if(!(R>0)) return 0; const u=rcfNearest(m); if(!u) return 0;
+  const dx=u.x-m.x, dy=u.y-m.y, a=dx*dir.x+dy*dir.y, l=Math.abs(dx*dir.y-dy*dir.x); return (a>2 && l<=R*LEB.k)? 1 : 0; }
+function rcfPass(m,dir){   
+  const R=frng(m); if(!(R>0)) return 0; const r=R*LEB.k, r2=r*r;
+  for(const u of S.units){ if(!lebMan(m,u)) continue; const dx=u.x-m.x, dy=u.y-m.y; if(dx*dx+dy*dy>r2) continue; if(dx*dir.x+dy*dir.y<=2) return 1; }
+  return 0; }
+function rcfHold(fo){   
+  if(fo.rcfHt===S.t && fo.rcfHn===fo.members.length) return fo.rcfHv;
+  let any=0, close=0, want=0, pass=0; const dir=(fo.dir && (fo.dir.x || fo.dir.y))? fo.dir : null;
+  for(const m of fo.members){ if(!rcfGun(m) || !lebFoot(m)) continue; const c=rcfCan(m); if(c){ any=1; if(c===2) close=1; } else if(!want && dir && rcfWants(m, dir)) want=1; if(!pass && dir && rcfPass(m, dir)) pass=1; }
+  const w=(any && (close || !want))? 1 : 0, v=(pass || w)? 1 : 0; if(v && !w) RCF.n.pass++;
+  fo.rcfHt=S.t; fo.rcfHn=fo.members.length; fo.rcfHv=v; return v; }
+function rcfWalk(f){   
+  const u=rcfNearest(f); if(u){ foeAim(f,u); if(!lebCross(f.x,u.x) && rcfStepTo(f,u.x,u.y)>0){ RCF.n.walk++; return true; } } RCF.n.wstay++; return true; }
+function rcfSlot(f){   
+  const o=f.off || { fx:0, fy:0 }, cr=(f.form && f.form.kind==='creep'), i=Math.round(o.fy/(cr? 44 : 38)), j=Math.round(-o.fx/(cr? 40 : 42));
+  return Math.min(RCF.stag|0, (((2*i+j)%3)+3)%3); }
+function rcfFF1(fo){   
+  try{ if(fo && RCF.back===1 && rcfBlock(fo) && !rcfHost()){ RCF.n.ff++; const e=rcfRear(fo)? 1 : 0; if(e) RCF.n.rstand++; return e; } }catch(e){ rcfErr('ff',e); }   
+  const r=RCF.old.ff(fo);
+  try{ if(r && fo && rcfAny(fo)){ if(!(fo.rcfHT>=S.t-0.1)) fo.rcfH0=S.t; fo.rcfHT=S.t; } }catch(e){ rcfErr('hold',e); }   
+  return r; }
+function rcfLS1(f){ const fo=f && f.form;   
+  try{ if(fo && RCF.back===1 && rcfBlock(fo) && !rcfHost()){ if(!lebFoot(f) || !rcfRear(fo)) return false; RCF.n.lstand++; return true; } }catch(e){ rcfErr('ls',e); }   
+  let q=null;   
+  try{ if(fo && RCF.up===1 && !fo.eng && rcfAny(fo) && !rcfHost() && lebFoot(f) && lebFormFight(fo)) q=rcfLanes(fo).map.get(f) || null; }catch(e){ rcfErr('up',e); q=null; }
+  if(q && !q.on){   
+    try{ let x=fo.x+fo.dir.x*q.fx-fo.dir.y*q.fy, y=foeBandY(fo.y+fo.dir.y*q.fx+fo.dir.x*q.fy); const k=lebRockFold(f,x,y); if(k){ x=k.x; y=k.y; }
+      if(!lebCross(f.x,x) && Math.hypot(x-f.x,y-f.y)>1){ const u=rcfNearest(f); if(u) foeAim(f,u); rcfStepTo(f,x,y); RCF.n.up++; return true; }
+      q.on=1; }catch(e){ rcfErr('up',e); q.on=1; } }   
+  const r=RCF.old.ls(f); if(r) return r;   
+  if(q && q.on){   
+    try{ const u=rcfNearest(f); if(u){ foeAim(f,u); if(!lebCross(f.x,u.x) && rcfStepTo(f,u.x,u.y)>0){ RCF.n.on++; return true; } } RCF.n.upx++; return true; }catch(e){ rcfErr('on',e); } }
+  return false; }
 function rcfRig(o){ o=o||{}; if(o.beat!=null) RCF.beat=o.beat? 1 : 0; if(o.back!=null) RCF.back=o.back? 1 : 0; if(o.up!=null) RCF.up=o.up? 1 : 0;
+  if(o.unit!=null) RCF.unit=o.unit? 1 : 0; if(o.vol!=null) RCF.vol=o.vol? 1 : 0; if(o.walk!=null) RCF.walk=o.walk? 1 : 0; if(o.stag!=null) RCF.stag=Math.max(0,Math.min(2,o.stag|0)); if(o.close!=null && +o.close>=0) RCF.close=+o.close;
+  if('tier' in o){ RCF.tierX=(o.tier===0 || o.tier===1 || o.tier===2)? o.tier : null; RCF.cfg=undefined; RCF.coop=undefined; }
   if(o.reset){ for(const k in RCF.n) RCF.n[k]=0; RCF.err=0; RCF.e=''; }
-  return { cv:(typeof GVT_CV==='string')? GVT_CV : null, v:2, on:RCF.on, beat:RCF.beat, back:RCF.back, up:RCF.up, n:JSON.parse(JSON.stringify(RCF.n)), err:RCF.err, e:RCF.e, wraps:Object.keys(RCF.old) }; }
+  let t=null; try{ t=rcfTier(); }catch(e){ t=null; }
+  return { cv:(typeof GVT_CV==='string')? GVT_CV : null, cv2:RCF.cv2, v:3, on:RCF.on, beat:RCF.beat, back:RCF.back, up:RCF.up, unit:RCF.unit, vol:RCF.vol, walk:RCF.walk, stag:RCF.stag, close:RCF.close, tier:t,
+    n:JSON.parse(JSON.stringify(RCF.n)), err:RCF.err, e:RCF.e, wraps:Object.keys(RCF.old) }; }
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -1706708,7 +1706806,7 @@ let BFQ=null;
 
 
 
-let GVT_CV='38.88';
+let GVT_CV='38.89';
 let NX_CAP_MUL=4;
 
 
@@ -2837480,8 +2837578,94 @@ setTimeout(()=>{ try{ if(typeof GVT==='object' && GVT && !GVT.lef) GVT.lef=lefRi
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 var RCF={ on:(function(){ try{ const q=/[?&]rcf=([01])/.exec(location.search||''); if(q){ if(q[1]==='0') localStorage.setItem('gvt_rcf','0'); else localStorage.removeItem('gvt_rcf'); } return localStorage.getItem('gvt_rcf')==='0'? 0 : 1; }catch(e){ return 1; } })(),
-  beat:1, back:1, up:1, n:{ beat:0, held:0, rear:0, host:0, ff:0, rstand:0, lstand:0, deal:0, up:0, on:0, upx:0 }, old:{}, err:0, e:'' };
+  beat:1, back:1, up:1, unit:1, vol:1, walk:1, stag:2, close:0.6, cv1:'38.79', cv2:'38.89', tierX:null, tier:2, cfg:undefined, coop:undefined,
+  n:{ beat:0, held:0, rear:0, host:0, ff:0, rstand:0, lstand:0, deal:0, up:0, on:0, upx:0, hold:0, march:0, walk:0, wstay:0, dark:0, t0:0, t1:0, t2:0, vnow:0, vwait:0, vlate:0, vre:0, pass:0 }, old:{}, err:0, e:'' };
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -2837526,26 +2837710,38 @@ if(RCF.on===1) try{
     try{ if(RCF.beat===1 && fo && fo.kind==='redcoat'){ if(rcfHost()) RCF.n.host++; else { RCF.n.beat++; return false; } } }catch(e){ rcfErr('beat',e); }
     return RCF.old.fight.apply(this, arguments); };
   RCF.old.near=teddyNear; teddyNear=function(f,R){ const r=RCF.old.near.apply(this, arguments);
-    try{ if(r && RCF.back===1 && f && f.form && !S.bf && rcfBlock(f.form) && !rcfHost()){ RCF.n.rear++; if(!rcfRear(f.form)){ RCF.n.held++; return null; } } }catch(e){ rcfErr('back',e); }
+    try{ if(r && f && f.form && !S.bf && !rcfHost()){ const T=rcfTier();
+        if(T===2 && rcfUnit(f.form)){ RCF.n.rear++; if(!rcfHold(f.form)){ RCF.n.held++; return null; } }   
+        else if(T>=1 && RCF.back===1 && rcfBlock(f.form)){ RCF.n.rear++; if(!rcfRear(f.form)){ RCF.n.held++; return null; } } } }catch(e){ rcfErr('back',e); }   
     return r; };
   
-  RCF.old.ff=lebFormFight; lebFormFight=function(fo){
-    try{ if(fo && RCF.back===1 && rcfBlock(fo) && !rcfHost()){ RCF.n.ff++; const e=rcfRear(fo)? 1 : 0; if(e) RCF.n.rstand++; return e; } }catch(e){ rcfErr('ff',e); }   
-    const r=RCF.old.ff.apply(this, arguments);
-    try{ if(r && fo && rcfAny(fo)){ if(!(fo.rcfHT>=S.t-0.1)) fo.rcfH0=S.t; fo.rcfHT=S.t; } }catch(e){ rcfErr('hold',e); }   
-    return r; };
-  RCF.old.ls=lebStand; lebStand=function(f){ const fo=f && f.form;
-    try{ if(fo && RCF.back===1 && rcfBlock(fo) && !rcfHost()){ if(!lebFoot(f) || !rcfRear(fo)) return false; RCF.n.lstand++; return true; } }catch(e){ rcfErr('ls',e); }   
-    let q=null;   
-    try{ if(fo && RCF.up===1 && !fo.eng && rcfAny(fo) && !rcfHost() && lebFoot(f) && lebFormFight(fo)) q=rcfLanes(fo).map.get(f) || null; }catch(e){ rcfErr('up',e); q=null; }
-    if(q && !q.on){   
-      try{ let x=fo.x+fo.dir.x*q.fx-fo.dir.y*q.fy, y=foeBandY(fo.y+fo.dir.y*q.fx+fo.dir.x*q.fy); const k=lebRockFold(f,x,y); if(k){ x=k.x; y=k.y; }
-        if(!lebCross(f.x,x) && Math.hypot(x-f.x,y-f.y)>1){ const u=rcfNearest(f); if(u) foeAim(f,u); rcfStepTo(f,x,y); RCF.n.up++; return true; }
-        q.on=1; }catch(e){ rcfErr('up',e); q.on=1; } }   
-    const r=RCF.old.ls.apply(this, arguments); if(r) return r;   
-    if(q && q.on){   
-      try{ const u=rcfNearest(f); if(u){ foeAim(f,u); if(!lebCross(f.x,u.x) && rcfStepTo(f,u.x,u.y)>0){ RCF.n.on++; return true; } } RCF.n.upx++; return true; }catch(e){ rcfErr('on',e); } }
+  RCF.old.ff=lebFormFight; lebFormFight=function(fo){ let T=2; try{ T=rcfTier(); }catch(e){ rcfErr('tier',e); }
+    if(T===0){ RCF.n.dark++; return 0; }   
+    if(T===2){ try{ if(rcfUnit(fo)){ RCF.n.ff++; const e=rcfHold(fo); if(e) RCF.n.hold++; return e; } }catch(e){ rcfErr('unit',e); } }   
+    return rcfFF1(fo); };
+  RCF.old.ls=lebStand; lebStand=function(f){ let T=2; try{ T=rcfTier(); }catch(e){ rcfErr('tier',e); }
+    if(T===0) return false;   
+    const fo=f && f.form; let u1=0;
+    if(T===2){ try{ u1=rcfUnit(fo)? 1 : 0; }catch(e){ rcfErr('unit',e); u1=0; } }
+    if(!u1){ const r=rcfLS1(f); if(r || T!==2) return r;   
+      try{ if(fo && RCF.walk===1 && rcfAny(fo) && !rcfHost() && lebLive() && lebFoot(f) && (fo.eng || lebFormFight(fo))) return rcfWalk(f); }catch(e){ rcfErr('walk',e); }   
+      return false; }
+    if(!lebFoot(f)) return false;
+    if(!lebFormFight(fo)){ RCF.n.march++; return false; }   
+    const r=RCF.old.ls(f); if(r){ RCF.n.lstand++; return r; }   
+    if(RCF.walk!==1) return true;   
+    try{ return rcfWalk(f); }catch(e){ rcfErr('walk',e); }   
     return false; };
+  
+  RCF.old.vc=olsVc; olsVc=function(fo,dt){
+    try{ if(fo && fo.rcfVf!==S.t){ fo.rcfVf=S.t; if(fo.rcfVq>0){ fo.rcfVq--; fo.rcfVk=(fo.rcfVk|0)+1; fo.doVolley=true; fo.rcfVre=1; RCF.n.vre++; } else fo.rcfVre=0; } }catch(e){ rcfErr('vre',e); }
+    return RCF.old.vc.apply(this, arguments); };
+  RCF.old.tf=tanFire; tanFire=function(f){ const fo=f && f.form;
+    try{ if(fo && fo.doVolley && RCF.vol===1 && rcfVol(fo) && !rcfHost() && lebLive() && rcfTier()===2){
+        if(fo.rcfVre){ if(f.rcfVw!==fo.rcfVo || rcfSlot(f)!==fo.rcfVk) return false; f.rcfVw=null; RCF.n.vlate++; }   
+        else { if(fo.rcfVo!==S.t){ fo.rcfVo=S.t; fo.rcfVk=0; fo.rcfVq=0; }   
+          const k=rcfSlot(f); if(k>0){ f.rcfVw=fo.rcfVo; if(fo.rcfVq<k) fo.rcfVq=k; RCF.n.vwait++; return false; } RCF.n.vnow++; } } }catch(e){ rcfErr('vol',e); }
+    return RCF.old.tf.apply(this, arguments); };
 }catch(e){ rcfErr('load',e); }
 setTimeout(()=>{ try{ if(typeof GVT==='object' && GVT && !GVT.rcf) GVT.rcf=rcfRig; }catch(e){ RCF.err++; } }, 0);
 
