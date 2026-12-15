@@ -1609881,11 +1609881,12 @@ function pjtRead(){ let css=false; try{ css=!!document.getElementById('pjtCss');
 
 
 
+
 function difOn(){ return !!DIF.on; }
 function difErr(e){ DIF.err++; DIF.e=String(e && e.message || e).slice(0,160); }
 function difLog(w){ DIF.log.push(w); if(DIF.log.length>24) DIF.log.shift(); }
 function difStands(){   
-  const sq=S.sq; if(!sq || S.mode!=='play' || S.bf || S.tex || S.evHold || sq.ev) return false;   
+  const sq=S.sq; if(!sq || S.mode!=='play' || S.bf || S.tex || S.evHold || (sq.ev && !sq.ev.code)) return false;   
   if((S.wave|0)!==0 || sq.gateW!=null || !(sq.nextT>0) || DIF.out.has(sq)) return false;   
   return !(S.tanBase && S.tanBase.dead); }
 function difHeld(){ try{ return !!(DIF.on && difStands() && (+S.sq.t||0)<S.sq.nextT); }catch(e){ difErr(e); return false; } }
@@ -1609904,7 +1609905,9 @@ function difStep(dt){
   if(S.jetAim){ S.jetAim=null; DIF.n.jet++; }   
   if(brief){ DIF.n.brief++; if(COMM.brief.kind==='pcFace' && typeof pcFaceTick==='function') pcFaceTick(); return true; }   
   campCamTick(dt);   
-  sq.t+=dt; DIF.s+=dt; DIF.n.steps++; return true; }
+  sq.t+=dt; DIF.s+=dt; DIF.n.steps++;   
+  if(sq.bots){ try{ botTick(sq); }catch(e){ difErr(e); } }   
+  return true; }
 
 
 
@@ -1706510,7 +1706513,7 @@ let BFQ=null;
 
 
 
-let GVT_CV='38.85';
+let GVT_CV='38.86';
 let NX_CAP_MUL=4;
 
 
@@ -2836328,9 +2836331,12 @@ if(typeof PLY==='object' && PLY && PLY.on && (PLY.laid&1)){ try{
 
 
 
+
 var DIF_PRESS=['snpActivate','prpActivate','stkActivate','fsActivate','laActivate','popActivate','scActivate','smkActivate','gsActivate','ultActivate','gtActivate','rpActivate','tkActivate','tkActivate2','emgActivate','skdActivate','dgnPress','dcvPress','ftPress','eshPress','spbPress','csPress','bmbCall','jv2Begin'];
 var DIF={ on:(function(){ try{ const q=/[?&]dif=([01])/.exec(location.search||''); if(q){ if(q[1]==='0') localStorage.setItem('gvt_difoff','1'); else localStorage.removeItem('gvt_difoff'); } return localStorage.getItem('gvt_difoff')==='1'? 0 : 1; }catch(e){ return 1; } })(),
-  v:1, out:new WeakSet(), k:null, s:0, n:{ arm:0, end:0, steps:0, brief:0, press:0, cast:0, jet:0 }, log:[], err:0, e:'', wrapped:[] };
+  v:2, out:new WeakSet(), k:null, s:0, n:{ arm:0, end:0, steps:0, brief:0, press:0, cast:0, jet:0 }, log:[], err:0, e:'', wrapped:[] };
+
+
 
 
 
