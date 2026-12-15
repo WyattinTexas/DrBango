@@ -7,7 +7,7 @@ const PORTAL_DESTINATIONS = [
     { label: 'BOARD GAME',  url: 'https://drbango.com/boardgame/' },
     { label: 'BOO BATTLES', url: 'https://drbango.com/boobattles/' },
     { label: 'SPIRIT WAR',  url: 'https://drbango.com/spiritwar/' },
-    { label: 'CARD DASH',   url: 'https://drbango.com/carddashboard/' },
+    { label: 'CARD DASH',   url: 'https://drbango.com/carddashboard2/' },
     { label: 'PICKLE',      url: 'https://drbango.com/pickle/' },
 ];
 
