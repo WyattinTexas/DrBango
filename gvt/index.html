@@ -1615118,13 +1615118,23 @@ function lwwRead(){ return { cv:GVT_CV, v:LWW.v, on:LWW.on, laid:LWW.laid, looks
 
 
 
+
+
+
+
+
 function rin2Fail(w, e){ try{ RIN2.err++; RIN2.e=w+': '+String((e && e.message) || e).slice(0,120); }catch(x){} }
 
 function rin2Word(){ try{ return !!(RIN2.on && ACS.on && typeof META.deviceId==='string' && META.deviceId && !META.account && !META.ngpU && acsPend(acsLoad())); }catch(e){ rin2Fail('word', e); return false; } }
 
-function rin2Rule(me, hq){ if(!hq || typeof hq!=='object') return 'phone'; if(!me || typeof me!=='object') return 'hq';
-  return pjrBorn(me)>pjrBorn(hq)? (pjrPassed(me, hq)? 'phone' : 'hq')   
-    : (pjrPassed(hq, me)? 'hq' : 'phone'); }
+
+function rin2Rule(me, hq, fresh, own){
+  if(!hq || typeof hq!=='object') return fresh? 'mine' : 'left';
+  if(!me || typeof me!=='object') return 'hq';
+  const mb=pjrBorn(me), hb=pjrBorn(hq);
+  if(mb>hb) return pjrPassed(me, hq)? (fresh? 'mine' : 'left') : 'hq';   
+  if(mb===hb && mb>0) return pjrPassed(hq, me)? 'hq' : ((fresh || own)? 'mine' : 'left');   
+  return pjrPassed(hq, me)? 'hq' : 'left'; }
 function rin2Ask(force){
   if(!RIN2.kc || RIN2.busy || ACS.gone || ACS.hold || ACC.busy || NGP.busy) return;
   if(!rin2Word()){ RIN2.kc=0; if(!RIN2.res) RIN2.res='gone'; return; }   
@@ -1615137,15 +1615147,21 @@ function rin2Ask(force){
     RIN2.busy=0;
     if(ACS.gone || !RIN2.kc || META.deviceId!==dev || !rin2Word() || (ACS.hold && ACS.hold!==now)){ if(ACS.hold===now) ACS.hold=0; RIN2.res='gone'; RIN2.kc=0; return; }   
     if(!hq || hq.err==='offline' || !hq.ok){ ACS.hold=0; RIN2.res='dark'; return; }   
+    if(S.mode!=='menu' && S.mode!=='title'){ ACS.hold=0; RIN2.res='fight'; RIN2.at=0; return; }   
+    const st0=acsLoad(), fresh=!(typeof st0.u==='string' && st0.u), own=!fresh && st0.u===dev && Number(st0.t)>0 && Number(st0.t)===Number(hq.t);
     const ht=(typeof hq.m==='string' && !hq.none)? pjrArmy(hq.m) : null, play=!!(ht && typeof hq.uid==='string' && hq.uid && accHasPlay(hq.m));
-    const pick=RIN2.pick=play? rin2Rule(META, ht) : 'phone';
+    const pick=RIN2.pick=rin2Rule(META, play? ht : null, fresh, own);
     if(pick==='hq'){   
       const pre=JSON.stringify(META), a0=META.account, c0=META.crew;
       if(!META.account && (ht.account==='apple' || ht.account==='google')) META.account=ht.account;   
       if(!META.crew && ht.crew && typeof ht.crew.code==='string' && ht.crew.code) META.crew={ code:String(ht.crew.code), name:String(ht.crew.name||'THE SQUAD') };   
-      const res=acsPick(pre, A, hq.uid, hq); ACS.hold=0; RIN2.kc=0; RIN2.res='back';
-      if(res==='dark' || !ACS.gone){ META.account=a0; if(c0) META.crew=c0; else delete META.crew; RIN2.res='disk'; }   
+      const res=acsPick(pre, A, hq.uid, hq); ACS.hold=0;
+      if(ACS.gone && res!=='dark'){ RIN2.kc=0; RIN2.res='back'; return; }   
+      META.account=a0; if(c0) META.crew=c0; else delete META.crew;   
+      if(ACS.gone){ RIN2.kc=0; RIN2.res='disk'; }   
+      else RIN2.res='fight';   
       return; }
+    if(pick==='left'){ ACS.hold=0; RIN2.kc=0; RIN2.res='left'; return; }   
     RIN2.res=play? 'mine' : ht? 'thin' : 'none'; RIN2.kc=0;   
     const st=acsLoad(); delete st.pend; acsStore(st); ACS.hold=0; acsPush('in');
   }).catch(e=>{ RIN2.busy=0; if(ACS.hold===now) ACS.hold=0; rin2Fail('ask', e); });
@@ -1615153,7 +1615169,7 @@ function rin2Ask(force){
 function rin2Tick(){ try{ if(!RIN2.kc){ if(RIN2.iv){ clearInterval(RIN2.iv); RIN2.iv=0; } return; } if(!document.hidden) rin2Ask(0); }catch(e){ rin2Fail('tick', e); } }
 
 
-function rin2Read(w, a){ if(w==='rule') return rin2Rule(a && a.me, a && a.hq);
+function rin2Read(w, a){ if(w==='rule') return rin2Rule(a && a.me, a && a.hq, !!(a && a.fresh), !!(a && a.own));
   if(w==='ask'){ RIN2.at=0; rin2Ask(1); }
   return { cv:GVT_CV, v:RIN2.v, on:RIN2.on, off:RIN2_OFF, kc:RIN2.kc, busy:RIN2.busy, asks:RIN2.asks, res:RIN2.res, pick:RIN2.pick, word:rin2Word()? 1 : 0, first:RIN.kc, pend:acsPend(acsLoad())? 1 : 0, hold:ACS.hold? 1 : 0, gone:ACS.gone? 1 : 0, err:RIN2.err, e:RIN2.e }; }
 
@@ -1718619,7 +1718635,7 @@ let BFQ=null;
 
 
 
-let GVT_CV='39.86';
+let GVT_CV='39.87';
 let NX_CAP_MUL=4;
 
 
@@ -2852873,8 +2852889,24 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.lww) GVT.lww=lwwRead; }catch(e
 
 
 
+
+
+
+
+
 var RIN2_OFF=(function(){ try{ const q=/[?&]rin2=([01])(?:&|#|$)/.exec(String(location.search||'')); if(q){ if(q[1]==='0') localStorage.setItem('gvt_rin2off','1'); else localStorage.removeItem('gvt_rin2off'); } return localStorage.getItem('gvt_rin2off')==='1'; }catch(e){ return false; } })();
-var RIN2={ v:1, on:RIN2_OFF? 0 : 1, kc:0, busy:0, asks:0, at:0, res:'', pick:'', iv:0, err:0, e:'' };
+var RIN2={ v:2, on:RIN2_OFF? 0 : 1, kc:0, busy:0, asks:0, at:0, res:'', pick:'', iv:0, err:0, e:'' };
+
+
+
+
+
+
+
+
+
+
+
 
 
 
