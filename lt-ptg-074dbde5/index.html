@@ -2857298,7 +2857298,7 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.jhp) GVT.jhp=jhpDoor; }catch(e
     defuse:{ x:1, def:1, min:1, max:99, step:1, unit:'mines', row:'Defuse X mines' },
     reflect:{ x:0, row:'Reflect an attack' },
     knockoff:{ x:1, def:3, min:1, max:99, step:1, unit:'enemies', row:'Knock X enemies off the map' } };
-  var SIX={ cfg:null, t0:null, dep:0, rfU:null, rfT:-1, spent:0, vets:null, fx:null, defused:0, reflects:0, knocked:0, offs:null, n:{ tick:0, deploy:0, vet:0, defuse:0, reflect:0, knock:0, judge:0, live:0 }, log:[], err:0, e:'' };
+  var SIX={ cfg:null, t0:null, dep:0, rfU:null, rfT:-1, spent:0, vets:null, fx:null, defused:0, reflects:0, knocked:0, offs:null, n:{ tick:0, deploy:0, vet:0, defuse:0, reflect:0, knock:0, judge:0, live:0 }, log:[], err:0, e:'', tm:null, clk:null };
   if(SIX_ON) LVT_STARS=LVT_STARS.concat(Object.keys(SIX_K).map(function(k){ return [k, SIX_K[k].row]; }));
   function sixErr(w, e){ SIX.err++; SIX.e=(w+': '+String((e && e.message) || e)).slice(0, 160); }
   function sixWear(w, o){ for(var k in o) if(!(k in w)) w[k]=o[k]; w.__gvtxSix=1; }
@@ -2857365,6 +2857365,7 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.jhp) GVT.jhp=jhpDoor; }catch(e
           if(hit){ SIX.n.judge++; if(J.s3){ J.s3.lock=!(J.s2 && J.s2.ok); if(J.s3.lock) J.s3.ok=false; } J.stars=1+((J.s2 && J.s2.ok)? 1 : 0)+((J.s3 && J.s3.ok)? 1 : 0); } }catch(e){ sixErr('judge', e); } return J; }; sixWear(lcsJudge, j0); }
     if(typeof tsgLive==='function' && !tsgLive.__gvtxSix){ var t0=tsgLive; tsgLive=function(o){ if(o && SIX_K[o.k]){ try{ var v=sixState(o); SIX.n.live++; return v.prog!=null? { st:v.st, prog:v.prog } : { st:v.st }; }catch(e){ sixErr('live', e); } } return t0.apply(this, arguments); }; sixWear(tsgLive, t0); }
     if(typeof update==='function' && !update.__gvtxSix){ var u0=update; update=function(dt){ var r=u0.apply(this, arguments); try{ sixTick(dt); }catch(e){ sixErr('tick', e); } return r; }; sixWear(update, u0); }
+    if(typeof tsgDrawStrip==='function' && !tsgDrawStrip.__gvtxSix){ var d0=tsgDrawStrip; tsgDrawStrip=function(){ SIX.n.strip=(SIX.n.strip|0)+1; var r=d0.apply(this, arguments); try{ sixDrawTimer(); sixHud(); }catch(e){ SIX.tm=null; sixErr('timer', e); } return r; }; sixWear(tsgDrawStrip, d0); }
     sixSpendWrap('dropNew'); sixSpendWrap('olDeal'); sixKoHook(); sixRfHook();
   }catch(e){ sixErr('hook', e); } }
   function sixRefl(u, how){ if(!SIX_ON || !u || !sixFight() || u.coopBy || S.units.indexOf(u)<0) return; sixReset(); var t=+S.t || 0; if(SIX.rfU===u && SIX.rfT===t) return;
@@ -2857378,6 +2857379,46 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.jhp) GVT.jhp=jhpDoor; }catch(e
     sixWrap('fzThrow', function(o){ return function(sh, C){ try{ if(sh && sh.src) sixRefl(C, 'freeze beam'); }catch(e){ sixErr('fzThrow', e); } return o.apply(this, arguments); }; });
     sixWrap('cirCatch', function(o){ return function(){ var r=o.apply(this, arguments); try{ if(r===true && SIX_ON && sixFight()) for(var i=0;i<S.units.length;i++){ if(S.units[i] && S.units[i].cirAt===S.t){ sixRefl(S.units[i], 'icicle'); break; } } }catch(e){ sixErr('cirCatch', e); } return r; }; });
   }
+  // ── THE TIMER BESIDE THE STARS (Wyatt 12/17/2026 18:21 EST by phone on Discord, message 1583262834345902321, verbatim: "For the timer challenge, please add the timer to be
+  //   displayed next to the stars and turn the text red when counting down from 5, 4, 3, 2, 1, 0 and then, at that point, you'll see that you failed the third star mission.
+  //   By the third star being crossed out") ──
+  //   The time left on the clock star (2 or 3) stands right of the game's star strip, at the top left of the fight, in the strip's own plate, font and cream. From 5 seconds left
+  //   its text is red and each second pops (not with reduced motion). At 0 the star is lost and the game's strip crosses it out (its own red slash and thump); the 0:00 stays
+  //   2 s, then fades. A clock star that can no longer be won (star 3 locked, star 2 missed) takes its timer away. It stands still in the dig-in and at a pause, as the clock does.
+  //   Drawn after the game's strip (tsgDrawStrip, wrapped by name), only where the strip is drawn; a tap on it does what a tap there did. Off with the six: ?six=0.
+  var SIX_T={ red:5, hold:2, fade:0.5, pop:0.3, gap:6, padX:9, px:19, ir:7, col:'#FF4D4D' };
+  function sixPlate(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x+r, y); g.arcTo(x+w, y, x+w, y+h, r); g.arcTo(x+w, y+h, x, y+h, r); g.arcTo(x, y+h, x, y, r); g.arcTo(x, y, x+w, y, r); g.closePath(); }   // the strip's own plate (its rr), drawn here
+  // where the strip (and its timer) stood when it was last drawn, in the HUD's units and transform: for the tester's left box (sixBoxClear)
+  function sixHud(){ if(!TSG_F.rect || typeof cx!=='object' || !cx || !cx.getTransform){ return; } var m=cx.getTransform(), R=TSG_F.rect;
+    SIX.hud={ cfg:S.cfg, T:[m.a, m.d, m.e, m.f], y1:TSG_SEAT.y+TSG_SEAT.h, x1:SIX.tm? SIX.tm.x+SIX.tm.w : R[0]+R[2] }; }
+  function sixTimerRow(R){ for(var i=1;i<R.length;i++) if(R[i] && R[i].k==='clock') return i; return -1; }
+  function sixDrawTimer(){ SIX.tm=null; if(!SIX_ON || typeof TSG_F!=='object' || !TSG_F || !TSG_F.rect || !sixFight()) return;
+    var R=tsgRows(S.levelN|0), i=sixTimerRow(R); if(i<0) return; var o=R[i], now=performance.now(), C=SIX.clk, st=(TSG_F.st && TSG_F.st[i]) || sixState(o).st;   // the state the strip just drew (it reads its rows once a frame)
+    if(!C || C.cfg!==S.cfg || C.i!==i){ C=SIX.clk={ cfg:S.cfg, i:i, sec:null, at:-1e9, end:0 }; }
+    var x=sixArg(o), left=Math.max(0, x-sixTime()), lost=(st==='lost'), gone=(st==='lock'), sec=lost? 0 : Math.max(0, Math.ceil(left-1e-6)), red=lost || sec<=SIX_T.red;
+    if(lost || gone){ if(!C.end) C.end=now; } else C.end=0;
+    var a=1; if(C.end){ var e=(now-C.end)/1000-(gone? 0 : SIX_T.hold); a=e<=0? 1 : Math.max(0, 1-e/SIX_T.fade); } if(a<=0) return;
+    if(sec!==C.sec){ if(C.sec!=null && red) C.at=now; C.sec=sec; }
+    var RM=(typeof reducedMotion==='function' && reducedMotion()), p=RM? 0 : Math.max(0, 1-(now-C.at)/(SIX_T.pop*1000)), sc=1+0.2*p*p;
+    var Z=tsgSeat(R.length), g=cx, text=lost? '0:00' : sixClock(left), col=red? SIX_T.col : TSG_OUT;
+    g.save(); g.globalAlpha*=a; g.textBaseline='middle'; g.font=cf('bold '+SIX_T.px+'px'); var tw=g.measureText(text.replace(/[0-9]/g, '0')).width;
+    var bx=Z.x+Z.w+SIX_T.gap, w=SIX_T.padX+2*SIX_T.ir+6+tw+SIX_T.padX, ix=bx+SIX_T.padX+SIX_T.ir, cy=Z.cy+1, tx=ix+SIX_T.ir+6+tw/2;
+    g.fillStyle='rgba(255,255,255,0.12)'; sixPlate(g, bx, Z.y, w, Z.h, 6); g.fill();
+    g.strokeStyle=col; g.lineCap='round'; g.lineWidth=2; g.beginPath(); g.arc(ix, cy+1, SIX_T.ir-1, 0, Math.PI*2); g.stroke();
+    g.beginPath(); g.moveTo(ix, cy+1-SIX_T.ir); g.lineTo(ix, cy-SIX_T.ir-2); g.stroke();
+    var f=x>0? Math.min(1, Math.max(0, 1-left/x)) : 1, an=-Math.PI/2+f*Math.PI*2; g.beginPath(); g.moveTo(ix, cy+1); g.lineTo(ix+Math.cos(an)*(SIX_T.ir-3), cy+1+Math.sin(an)*(SIX_T.ir-3)); g.stroke();
+    g.fillStyle=col; g.textAlign='center'; g.translate(tx, cy); g.scale(sc, sc); g.fillText(text, 0, 0); g.restore();
+    var T=null; try{ var m=g.getTransform(); T=[m.a, m.d, m.e, m.f]; }catch(e){}
+    SIX.tm={ i:i, star:i+1, text:text, red:red, lost:lost, st:st, a:+a.toFixed(3), sc:+sc.toFixed(3), x:bx, y:Z.y, w:+w.toFixed(1), h:Z.h, T:T, col:col }; }
+  // the tester's left box (Waves, Enemy LVL, Level: Skylar's fitLeftBox sets it 120 px from the top, folded or not) stood over the fight's star strip at a desk (1440 x 900:
+  //   the strip 109 to 146 px, the box from 120), so the stars, their cross and the timer were behind it. In a fight it now stands 6 px under the strip, only as far as it must;
+  //   off a fight it stands where it stood. Run after his fitLeftBox (by name: his panels' buttons and his 800 ms mount call it) and on a resize
+  function sixBoxClear(){ try{ var box=document.getElementById('gvtxWaveBox'), H=SIX.hud; if(!SIX_ON || !box || box.style.display==='none' || !H || !sixFight() || !TSG_F.rect) return;
+      var c=cv.getBoundingClientRect(), k=c.height/(cv.height || 1), bot=c.top+(H.T[1]*H.y1+H.T[3])*k, right=c.left+(H.T[0]*H.x1+H.T[2])*k, b=box.getBoundingClientRect();
+      if(!isFinite(bot) || b.left>right) return; var top=parseFloat(box.style.top); if(!isFinite(top)) top=b.top; var need=Math.ceil(bot+6); if(need<=top) return;
+      var mh=parseFloat(box.style.maxHeight); box.style.top=need+'px'; if(isFinite(mh)) box.style.maxHeight=Math.max(140, mh-(need-top))+'px'; SIX.n.clear=(SIX.n.clear|0)+1; }catch(e){ sixErr('clear', e); } }
+  var sixFit0=(typeof fitLeftBox==='function')? fitLeftBox : null;
+  if(SIX_ON && sixFit0){ fitLeftBox=function(){ var r=sixFit0.apply(this, arguments); sixBoxClear(); return r; }; try{ window.addEventListener('resize', sixBoxClear); }catch(e){} }
   // the end card's seconds: this fight's own (the game's clock S.t runs on from level to level, and the card printed it as it stood: a page an hour old said 3600 s)
   function sixEndT(E){ try{ if(SIX_ON && E && typeof S==='object' && S && E.cfg===S.cfg && SIX.cfg===S.cfg && SIX.t0!=null) return sixTime(); }catch(e){} return (E && E.t) || 0; }
   sixHook(); setInterval(sixHook, 1000);
@@ -2857391,7 +2857432,7 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.jhp) GVT.jhp=jhpDoor; }catch(e
   // the rig's door (and the console's): what this fight counted
   window.GVTXSIX=function(){ sixReset(); var R=null; try{ R=lcsRoll(S.levelN|0); }catch(e){}
     return { on:SIX_ON, lost:(S && S.lostLevel)|0, t:+sixTime().toFixed(2), spent:SIX.spent, defused:SIX.defused, reflects:SIX.reflects, knocked:SIX.knocked, n:SIX.n, log:SIX.log.slice(), err:SIX.err, e:SIX.e,
-      stars:R? [R.s2, R.s3] : null, hooked:{ judge:!!(typeof lcsJudge==='function' && lcsJudge.__gvtxSix), words:!!(typeof lcsWords==='function' && lcsWords.__gvtxSix), live:!!(typeof tsgLive==='function' && tsgLive.__gvtxSix), tick:!!(typeof update==='function' && update.__gvtxSix), shove:!!(typeof ggShoveStep==='function' && ggShoveStep.__gvtxSix),
+      timer:SIX.tm, stars:R? [R.s2, R.s3] : null, hooked:{ judge:!!(typeof lcsJudge==='function' && lcsJudge.__gvtxSix), words:!!(typeof lcsWords==='function' && lcsWords.__gvtxSix), live:!!(typeof tsgLive==='function' && tsgLive.__gvtxSix), tick:!!(typeof update==='function' && update.__gvtxSix), shove:!!(typeof ggShoveStep==='function' && ggShoveStep.__gvtxSix), strip:!!(typeof tsgDrawStrip==='function' && tsgDrawStrip.__gvtxSix),
         deploy:!!(typeof dropNew==='function' && dropNew.__gvtxSix), reflect:['fsqGem','tkDeflPop','hurt','dgnBat','fzThrow','cirCatch'].filter(function(k){ return typeof window[k]==='function' && window[k].__gvtxSix; }).length } }; };
   // ═══ END CARD-SIX ═══
   // ?lvl=206 in the URL auto-jumps after load.
