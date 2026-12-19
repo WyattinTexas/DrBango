@@ -116,11 +116,21 @@ function rkNote(d) {
   if (!by) return { title: 'GREEN VS TAN', body: w[1], dir: 'auto', lang: 'en', id: '' };
   return { title: glLine(w[0], by), body: left > 3 ? w[1] + ' · ' + glLine(w[2], String(left)) : w[3], dir: d.lang === 'ar' ? 'rtl' : 'auto', lang: d.lang || 'en', id: String(d.id || '') };
 }
+// CARD-CH26B THE 2026 WORLD CHAMPIONSHIPS (jumpr 6375, 12/19/2026; design/championships-2026-1219/build-ch26b; FROM WYATT: "They just have to show up to their matches"): HQ v240 sends a match's knock's FACTS sealed for
+// this phone ({k:'ch', id, w, vs, mins, secs, until, lang}: w soon = five minutes before, call = JOIN is open, inv = the invitation); the words are written here in the commander's tongue, HQ's own rows
+// (CH_PUSH_WORDS). ONE standing notification under its own tag (ch: the call replaces the five minutes); its tap brings the game to the front (the listener below), where the game's own strip says the call.
+const CH_WORDS = {"en":["YOUR MATCH STARTS IN %1 MIN · VS %2","YOU'RE CALLED! JOIN NOW · YOUR SEAT LOCKS IN %1 SECONDS","YOU'RE INVITED! OPEN THE GAME TO TAKE YOUR SEAT"],"ar":["مباراتك تبدأ بعد %1 دقيقة · ضد %2","حان دورك! انضم الآن · مقعدك يُقفل بعد %1 ثانية","أنت مدعو! افتح اللعبة لتأخذ مقعدك"],"ja":["キミの しあいは あと%1ぷん · あいては %2","よばれたよ！いますぐ さんかしよう · あと%1びょうで せきが しまる","しょうたいされたよ！ゲームを ひらいて せきを とろう"],"ko":["네 경기가 %1분 뒤에 시작해 · 상대 %2","네 차례야! 지금 참가해 · %1초 뒤에 자리가 잠겨","초대받았어! 게임을 열고 자리를 받아"],"zh":["你的比赛 %1 分钟后开始 · 对手 %2","轮到你了！马上加入 · %1 秒后锁定座位","你被邀请了！打开游戏领取你的座位"],"de":["DEIN MATCH STARTET IN %1 MIN · GEGEN %2","DU BIST DRAN! JETZT BEITRETEN · DEIN PLATZ SCHLIESST IN %1 SEKUNDEN","DU BIST EINGELADEN! ÖFFNE DAS SPIEL UND NIMM DEINEN PLATZ"],"ru":["ТВОЙ МАТЧ НАЧНЁТСЯ ЧЕРЕЗ %1 МИН · ПРОТИВ %2","ТЕБЯ ВЫЗЫВАЮТ! ЗАХОДИ СЕЙЧАС · МЕСТО ЗАКРОЕТСЯ ЧЕРЕЗ %1 СЕК","ТЫ ПРИГЛАШЁН! ОТКРОЙ ИГРУ И ЗАЙМИ СВОЁ МЕСТО"],"es":["TU PARTIDA EMPIEZA EN %1 MIN · CONTRA %2","¡TE LLAMAN! ÚNETE YA · TU ASIENTO SE CIERRA EN %1 SEGUNDOS","¡ESTÁS INVITADO! ABRE EL JUEGO Y TOMA TU ASIENTO"],"zh-Hans":["你的比赛 %1 分钟后开始 · 对手 %2","轮到你了！马上加入 · %1 秒后锁定座位","你被邀请了！打开游戏领取你的座位"]};
+function chNote(d) {
+  const w = CH_WORDS[d.lang] || CH_WORDS.en, left = Math.round((+d.until || 0) - Date.now() / 1000), has = (+d.until || 0) > 0;
+  const body = d.w === 'soon' ? glLine(w[0], String(Math.max(1, has ? Math.ceil(left / 60) : (d.mins | 0))), String(d.vs || '').toUpperCase().slice(0, 40))
+    : d.w === 'call' ? ((has ? left : (d.secs | 0)) > 3 ? glLine(w[1], String(has ? left : (d.secs | 0))) : String(w[1]).split(' · ')[0]) : w[2];   // a call read late says the call alone, never a clock that ran out
+  return { title: "🏆 2026 WORLD CHAMPIONSHIPS", body: body, dir: d.lang === 'ar' ? 'rtl' : 'auto', lang: d.lang || 'en', id: String(d.id || '') };
+}
 self.addEventListener('push', e => {
   let d = null; try { d = e.data ? e.data.json() : null; } catch (err) { d = null; }
-  const rk = !!(d && d.k === 'rk'), n = rk ? rkNote(d) : glNote(d);   // CARD-RKC: the leaderboard knock by its bag
-  e.waitUntil(self.registration.showNotification(n.title, { body: n.body, tag: rk ? 'rk' : 'gl', renotify: true, dir: n.dir, lang: n.lang,
-    icon: new URL('./icon-192.png', self.location.href).href, data: { k: rk ? 'rk' : 'gl', id: n.id } }));
+  const rk = !!(d && d.k === 'rk'), ch = !!(d && d.k === 'ch'), n = ch ? chNote(d) : rk ? rkNote(d) : glNote(d);   // CARD-RKC: the leaderboard knock by its bag · CARD-CH26B: a championship match's
+  e.waitUntil(self.registration.showNotification(n.title, { body: n.body, tag: ch ? 'ch' : rk ? 'rk' : 'gl', renotify: true, dir: n.dir, lang: n.lang,
+    icon: new URL('./icon-192.png', self.location.href).href, data: { k: ch ? 'ch' : rk ? 'rk' : 'gl', id: n.id } }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
