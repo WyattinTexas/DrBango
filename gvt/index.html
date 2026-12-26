@@ -1631830,6 +1631830,14 @@ function ncb21Read(o){ o=o||{}; let lay=null; try{ if(o.tree) lay=ncb21Lay(o.tre
 
 
 
+
+
+
+
+
+
+
+
 function hnpErr(w, e){ HNP.st.err++; HNP.e=(String(w)+': '+String((e && e.message) || e)).slice(0, 160); }
 function hnpNow(){ try{ return detWall(); }catch(e){ return 0; } }
 function hnpTimer(fn, ms){ const st=(DET.open>0 && DET.nat && typeof DET.nat.st==='function')? DET.nat.st : window.setTimeout; return st.call(window, fn, ms); }
@@ -1631890,18 +1631898,38 @@ function hnpSettle(P){ if(HNP.cur!==P || P.st!=='taken') return; P.tid=0; const 
 function hnpOwn(why, home){ const P=HNP.cur; if(!P) return; if(P.tid){ clearTimeout(P.tid); P.tid=0; }   
   HNP.cur=null; HNP.last={ n:P.n, end:'own', how:String(P.st), why:String(why).slice(0, 160), ms:Math.round(hnpNow()-P.t0), recN:P.recN, recMs:P.recMs }; hnpLog('own '+P.n+': '+why);
   if(home) hndHome(P.n); }
+
+function hnpPays(a){ const out=[]; if(!Array.isArray(a)) return out; let last=0;
+  for(let i=0;i<a.length && out.length<4000;i++){ const r=a[i]; if(!Array.isArray(r)) continue; const t=r[0], c=r[1];
+    if(typeof t!=='number' || typeof c!=='number' || !isFinite(t) || !isFinite(c) || t<0 || Math.floor(t)!==t || !(c>0)) continue;
+    if(t>last) last=t; out.push([last, c]); }
+  return out; }
+
+
+
+function hnpPay(P, t){ const A=P && P.pays; if(!A) return;
+  if(P.match!==DET.match || (typeof RLH==='object' && RLH && RLH.cur)){ P.pays=null; HNP.st.payHeal++; return; }
+  while(P.pi<A.length && A[P.pi][0]<=t){ S.plastic=(+S.plastic||0)-A[P.pi][1]; P.pi++; HNP.st.paid++; } }
+
+function hnpLedger(P){ const b=P && P.pays; if(!b || !b.length || !(typeof RLH==='object' && RLH && Array.isArray(RLH.pays))) return 0;
+  const a=RLH.pays, m=[]; let i=0, k=0, sum=0;
+  while(i<a.length || k<b.length){ if(k>=b.length || (i<a.length && a[i][0]<=b[k][0])) m.push(a[i++]); else { m.push([b[k][0], b[k][1]]); sum+=b[k][1]; k++; } }
+  RLH.pays=m.slice(0, 4000); RLH.paid=(+RLH.paid||0)+sum; HNP.st.led+=b.length; return b.length; }
 function hnpBack(j){ const P=HNP.cur; HNP.st.back++;
   if(!P || !j || typeof j!=='object' || (j.n|0)!==P.n || P.st!=='line'){ hnpErr('back', 'a hand-back for no party fight in hand ('+((j && typeof j==='object')? j.n : '?')+')'); return 0; }
   if(P.tid){ clearTimeout(P.tid); P.tid=0; }
   const end=(j.end==='over' || j.end==='left')? j.end : 'back';
   P.back={ end:end, own:j.own? 1 : 0, from:(j.from==null)? null : String(j.from), why:String(j.why||'').slice(0, 200), tick:Math.max(0, j.tick|0), won:(j.won==null)? null : !!j.won, mode:(j.mode==null)? null : String(j.mode), team:(j.team==null)? null : String(j.team) };
   P.t3=hnpNow(); hnpLog('back '+P.n+': '+end+' at tick '+P.back.tick+(P.back.why? ' ('+P.back.why.slice(0, 100)+')' : ''));
+  { P.pays=hnpPays(j.pays); P.pi=0; P.payN=P.pays.length; P.paySum=0; for(let i=0;i<P.pays.length;i++) P.paySum+=P.pays[i][1]; P.vets=Math.max(0, Math.min(4000, j.vets|0)); if(P.payN || P.vets) HNP.st.books++;   
+    if(P.vets){ try{ const st=(typeof META==='object' && META)? META.stats : null; if(st){ st.vets=(+st.vets||0)+P.vets; HNP.st.pills+=P.vets; } }catch(e){ hnpErr('pills', e); } } }   
   hndFrames(0);   
   if(P.back.own){ P.homed=1; hndHome(P.n); }   
   if(end!=='over'){ HNP.down=1; try{ localStorage.setItem('gvt_hnp_room', P.room); }catch(e){} }   
   if(end==='left'){ HNP.st.left++; hnpFinish('left'); try{ UI.hqRetreat(); }catch(e){ hnpErr('retreat', e); } return 3; }   
   if(!rlyRuns()){ hnpFinish('this page\'s fight left'); return 0; }
   if(end==='over') HNP.st.over++; else HNP.st.ended++;
+  try{ hnpLedger(P); }catch(e){ hnpErr('ledger', e); }   
   P.st='again'; HNP.st.again++;
   { const C=(typeof RLH==='object' && RLH)? RLH.cur : null; P.b0=(C && C.b0!=null)? C.b0 : RLY.budgetMs; RLY.budgetMs=Math.max(+RLY.budgetMs||0, HNP_BUDGET); }   
   P.tid=hnpTimer(function(){ if(HNP.cur===P && P.st==='again'){ P.tid=0; hnpGone('no welcome in '+HNP_AGAIN_MS+' ms'); } }, HNP_AGAIN_MS);
@@ -1631912,7 +1631940,8 @@ function hnpStart(info){ const P=HNP.cur, R=RLY.radio; RLY.st.starts++; HNP.st.s
   let sets=null; try{ sets=JSON.parse(detUtf8d(Array.prototype.slice.call(info.settings||[]))); }catch(e){ sets=null; }
   if(!R || R.phase==='lobby' || String(info.seed)!==P.seed || (info.seat|0)!==P.seat || !sets || sets.v!==RLY_V || sets.fam!==RLY.fam){ hnpGone('the room this line met is not the battle\'s'); return; }
   RLY.info=info; RLY.late=1; RLY.sets=sets;   
-  P.st='replay'; P.t4=hnpNow(); hnpLog('the line is back: the room\'s record from tick 0'); }
+  P.st='replay'; P.t4=hnpNow(); hnpLog('the line is back: the room\'s record from tick 0');
+  try{ hnpPay(P, DET.tick); }catch(e){ hnpErr('pay', e); } }
 function hnpCaught(){ const P=HNP.cur; if(!P || P.st!=='replay') return; HNP.st.caught++; hnpFinish('caught'); }
 function hnpEnded(why){ const P=HNP.cur; if(!P) return;   
   if(P.st==='replay'){ const mode=String(S.mode), v=/^the verdict/.test(String(why));
@@ -1631928,12 +1631957,16 @@ function hnpGone(why){ const P=HNP.cur; if(!P) return; HNP.st.gone++; hnpLog('go
   hnpFinish('gone: '+why); }
 function hnpPace(P){ if(!P || P.b0==null) return; const b=P.b0, C=(typeof RLH==='object' && RLH)? RLH.cur : null; P.b0=null;   
   if(C && C.b0!=null) C.b0=b; else RLY.budgetMs=b; }
-function hnpFinish(how){ const P=HNP.cur; if(!P) return; if(P.tid){ clearTimeout(P.tid); P.tid=0; } hnpPace(P); HNP.cur=null; const t=hnpNow(), B=P.back||{};
-  HNP.last={ n:P.n, end:B.end||'own', how:String(how).slice(0, 120), own:B.own||0, from:B.from||null, why:B.why||'', tick:B.tick|0, won:B.won, mode:B.mode, team:B.team, verdict:P.verdict||null, at:DET.tick, recN:P.recN, recMs:P.recMs,
+function hnpFinish(how){ const P=HNP.cur; if(!P) return; if(P.tid){ clearTimeout(P.tid); P.tid=0; } hnpPace(P);
+  try{ hnpPay(P, Infinity); }catch(e){ hnpErr('pay', e); }   
+  HNP.cur=null; const t=hnpNow(), B=P.back||{};
+  HNP.last={ n:P.n, end:B.end||'own', how:String(how).slice(0, 120), own:B.own||0, from:B.from||null, why:B.why||'', tick:B.tick|0, won:B.won, mode:B.mode, team:B.team, verdict:P.verdict||null, at:DET.tick, recN:P.recN, recMs:P.recMs, pays:P.payN|0, paid:+P.paySum||0, vets:P.vets|0,
     ms:{ taken:P.t1? Math.round(P.t1-P.t0) : null, line:P.t2? Math.round(P.t2-P.t1) : null, held:P.t3? Math.round(P.t3-P.t2) : null, welcome:P.t4? Math.round(P.t4-P.t3) : null, replay:P.t4? Math.round(t-P.t4) : null } };
   hnpLog('finished '+P.n+': '+how); if(!P.homed) hndHome(P.n); }
 function hnpRead(o){ o=o||{}; const P=HNP.cur; return { cv:(typeof GVT_CV==='string')? GVT_CV : null, on:HNP.on, why:HNP.why, e:HNP.e, eng:HNP.eng, fams:HNP.fams, langs:HNP.langs, down:HNP.down, can:hnpCan(),
-  cur:P? { n:P.n, st:P.st, room:P.room, seat:P.seat, back:P.back } : null, last:HNP.last, not:HNP.not, st:Object.assign({}, HNP.st), log:o.log? HNP.log.slice() : undefined }; }
+  cur:P? { n:P.n, st:P.st, room:P.room, seat:P.seat, back:P.back, pays:P.payN|0, pi:P.pi|0, vets:P.vets|0 } : null, last:HNP.last, not:HNP.not, st:Object.assign({}, HNP.st), log:o.log? HNP.log.slice() : undefined }; }
+
+
 
 
 
@@ -1728281,7 +1728314,7 @@ let BFQ=null;
 
 
 
-let GVT_CV='40.68';
+let GVT_CV='40.69';
 let NX_CAP_MUL=4;
 
 
@@ -2875641,13 +2875674,21 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.ncb21) GVT.ncb21=ncb21Read; }c
 
 
 
+
+
+
+
+
+
+
+
 var HNP_ON=0;
 var HNP_ASK_MS=8000;
 var HNP_SETTLE_MS=1500;
 var HNP_AGAIN_MS=15000;
 var HNP_BUDGET=40;
 var HNP_PAST=100;
-var HNP=(function(){ const o={ on:0, why:'', e:'', eng:0, fams:[], langs:null, cur:null, last:null, down:0, not:'', log:[], st:{ doors:0, asked:0, taken:0, refused:0, norec:0, line:0, back:0, over:0, ended:0, left:0, again:0, starts:0, caught:0, same:0, apart:0, gone:0, safety:0, dropped:0, held:0, can:0, rd:0, sets:0, err:0 } };
+var HNP=(function(){ const o={ on:0, why:'', e:'', eng:0, fams:[], langs:null, cur:null, last:null, down:0, not:'', log:[], st:{ doors:0, asked:0, taken:0, refused:0, norec:0, line:0, back:0, over:0, ended:0, left:0, again:0, starts:0, caught:0, same:0, apart:0, gone:0, safety:0, dropped:0, held:0, can:0, rd:0, sets:0, books:0, paid:0, pills:0, led:0, payHeal:0, err:0 } };
   try{ const q=String(location.search||'');
     if(/[?&]nethand=0(?:&|#|$)/.test(q)) o.why='?nethand=0';
     else if(!HNP_ON && !/[?&]nethand=1(?:&|#|$)/.test(q)) o.why='off';
@@ -2875656,11 +2875697,34 @@ var HNP=(function(){ const o={ on:0, why:'', e:'', eng:0, fams:[], langs:null, c
       if(!p || typeof p!=='object' || p.v!==1) o.why='the app names no party hand-over';
       else if(typeof window.__GVTPARTYWRITER!=='function') o.why='the app laid no writer';
       else if(!(typeof RLY==='object' && RLY && typeof RLB==='object' && RLB && typeof SprueRadio==='object')) o.why='the relay road is not laid';
-      else if(!(typeof rlyLaunch==='function' && typeof rlyGate==='function' && typeof rlyStart==='function' && typeof rlyEnd==='function' && typeof rlyRoomName==='function' && typeof rlySetsOf==='function' && typeof rlbRead==='function' && typeof coopPost==='function' && typeof coopAwayBeat==='function' && typeof coopFam==='function' && typeof hndBack==='function' && typeof hndKnock==='function' && typeof hndHome==='function' && typeof hndFrames==='function' && typeof rlyOpen==='function' && typeof rlyClose==='function' && typeof rlyRuns==='function' && typeof rlyRules==='function' && typeof rlyUtf8==='function' && typeof rlyFault==='function' && typeof rlySay==='function' && typeof rlyNote==='function' && typeof detUtf8d==='function' && typeof detWall==='function' && typeof buildUnitTint==='function' && typeof dyeHex==='function')) o.why='a name of the road is missing';   
+      else if(!(typeof rlyLaunch==='function' && typeof rlyGate==='function' && typeof rlyStart==='function' && typeof rlyEnd==='function' && typeof detTickShut==='function' && typeof rlyRoomName==='function' && typeof rlySetsOf==='function' && typeof rlbRead==='function' && typeof coopPost==='function' && typeof coopAwayBeat==='function' && typeof coopFam==='function' && typeof hndBack==='function' && typeof hndKnock==='function' && typeof hndHome==='function' && typeof hndFrames==='function' && typeof rlyOpen==='function' && typeof rlyClose==='function' && typeof rlyRuns==='function' && typeof rlyRules==='function' && typeof rlyUtf8==='function' && typeof rlyFault==='function' && typeof rlySay==='function' && typeof rlyNote==='function' && typeof detUtf8d==='function' && typeof detWall==='function' && typeof buildUnitTint==='function' && typeof dyeHex==='function')) o.why='a name of the road is missing';   
       else if(!(window.__GVTHAND && typeof window.__GVTHAND==='object' && typeof window.__GVTHAND.ask==='function')) o.why='the hand-over laid no door for the app';
       else { o.on=1; o.why='on'; o.eng=Math.max(0, p.eng|0); o.fams=Array.isArray(p.fams)? p.fams.map(String) : ['s']; o.langs=Array.isArray(p.langs)? p.langs.map(String) : null; } } }
   catch(e){ o.on=0; o.why='wrap'; o.e=String((e && e.message) || e).slice(0, 120); }
   return o; })();
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -2875782,6 +2875846,8 @@ if(HNP.on){ try{
     { const st0=rlyStart; rlyStart=function(info){ const P=HNP.cur; if(P && P.st==='again') return hnpStart(info); return st0.apply(this, arguments); }; }
     
     { const e0=rlyEnd; rlyEnd=function(why){ const P=HNP.cur, r=e0.apply(this, arguments); try{ if(P && HNP.cur===P) hnpEnded(String(why||'')); }catch(e){ hnpErr('end', e); } return r; }; }
+    
+    { const ts0=detTickShut; detTickShut=function(){ const r=ts0.apply(this, arguments); const P=HNP.cur; if(P && P.pays && P.st==='replay'){ try{ hnpPay(P, DET.tick); }catch(e){ hnpErr('pay', e); } } return r; }; }
     
     { const rn0=rlyRoomName; rlyRoomName=function(fam, k){ const P=HNP.cur; if(P && P.st==='again' && P.room) return P.room; return rn0.apply(this, arguments); }; }
     
