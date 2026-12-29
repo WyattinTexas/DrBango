@@ -1958580,7 +1958580,7 @@ function rpaBaked(w, now){
   if(!w.get.raw || typeof ATL!=='object' || !ATL || !ATL.live || !ATL.M) return 0; const e=ATL.n.early+ATL.n.late; let im=null; ATL.paint++; try{ im=w.get.raw(); } finally{ ATL.paint--; }
   if(im && ATL_ST.has(im)) return 1; if(ATL.n.early+ATL.n.late===e) return 0; if(!w.sh) w.sh=now; if(now-w.sh>6000) return 0; w.hs=now+500; return -1; }
 function rpaImg(k){ return rpaAsk(function(){ return IMG[k]; }, function(late){ return rpaIs(k, IMG[k], late); }); }
-function rpaTan(t){ const d=FDEF[t], f={ type:t, def:d, x:0, y:0, hp:1, hpMax:1, wob:0 }, k=(d.cmd && !d.gun && IMG.tancommanderb)? 'tancommanderb' : (RPA_ALIAS[t]||t);   
+function rpaTan(t, d0){ const d=d0||FDEF[t], f={ type:t, def:d, x:0, y:0, hp:1, hpMax:1, wob:0 }, k=(d.cmd && !d.gun && IMG.tancommanderb)? 'tancommanderb' : (RPA_ALIAS[t]||t);   
   const set=function(){ return lightField()? rpaDoor([IMGTR[TAN]], k) : null; };
   return rpaAsk(function(){ const T=set(); return T? T[k] : foeCmdImg(f); }, function(late){ const im=foeCmdImg(f), T=late? null : set(); return (T && !T[k])? null : rpaIs(k, im, late); }); }
 function rpaKey(u){ let k=GAD_MOLD[u.type]||u.type; try{ k=unitSkin(k, u); }catch(e){} return k; }
@@ -1958609,6 +1958609,12 @@ function rpaKinds(cfg){
   (cfg.waves||[]).forEach(function(w, i){ (w.groups||[]).slice().sort(function(a, b){ return (+a.at||0)-(+b.at||0); }).forEach(function(g){ put(g.t, i); for(const q in g){ const v=g[q]; if(Array.isArray(v)) v.forEach(function(x){ put(x, i); }); } }); put(w.boss, i); });
   if(typeof SNAKE==='object' && SNAKE.on && typeof bbsOn==='function' && bbsOn()) put('wsnake', 0);   
   return L; }
+function rpaCastle(add){   
+  
+  
+  if(typeof DDR_T!=='object' || !DDR_T || typeof knsImg!=='function') return; const kn=FDEF.ddrknight;
+  if(kn) ['', 'c', 'n'].forEach(function(s, i){ const k='riflemanknight'+s; add('ddr:'+k, i*0.1, kn.w, null, rpaAsk(null, function(){ return knsImg(k, DDR_T.black, 0); }), 1); });   
+  [['ddrsarge', 'tansarge', 0.3], ['ddrclay', 'tancommander', 0.4], ['ddrcannon', 'tcannon', 4]].forEach(function(q){ const d=FDEF[q[0]]; if(d) add('ddr:'+q[1], q[2], d.w, null, rpaTan(q[1], d), 1); }); }
 function rpaSig(){ let g=S.units.length+'|'; for(const c of evRoster()) g+=c.h+c.bot; return g; }
 function rpaList(){   
   const W=new Map(), tip=function(id, p, w, get, tan, F){ if(F) add('tip:'+id, Math.max(p+0.5, 2.5), w, null, get, tan, F); }, add=function(id, p, w, h, get, tan, F){ if(w>0 && !W.has(id)) W.set(id, { id:id, p:p, w:w, h:h, get:get, tan:tan? 1 : 0, tip:F||null, st:0, ask:0, at:0, re:0, nc:0, by:0, g:null, im:null, e:null, cp:null }); };
@@ -1958619,6 +1958625,7 @@ function rpaList(){
     if(t==='bbshow' && typeof BBS3==='object'){ add('tan:bbhorse', 5, BBS3.hw, null, rpaImg('bbhorse'), 1); const hat=rpaAsk(function(){ return foeImg(t); }, function(late){ return rpaIs('bbill', foeImg(t), late); }); add('img:bbill@knee', 5, d.w, null, hat, 1); add('img:bbill@ride', 5, BBS3.bw, null, hat, 1);   
       if(typeof BOB==='object' && BOB && BOB.bossMz){ tip(t, 5, d.w, hat, 1, [function(){ return BOB.bossMz(d.w); }, { get:function(){ return 0; } }]); W.get('tip:'+t).nc=1; } } }   
   if((S.cfg.waves||[]).some(function(w){ return w && w.herd; })) add('img:stampb', 3, HERD_W, null, rpaImg('stampb'), 1);   
+  if(S.raid && S.raid.k==='ddr' && S.raid.cfg===S.cfg) rpaCastle(add);   
   const man=function(u, p){ const k=rpaKey(u), id=(u.coopHex||'me')+':'+k; add('man:'+id, p, unitW(u.type), null, rpaMan(u), 0); tip(id, p, unitW(u.type), rpaMan(u), 0, rpaGun(u.type, 0)); if(u.type==='grenadier' && !(u.grT>0)) man(Object.assign({}, u, { grT:1 }), p+0.3); };   
   const mods={};   
   for(const u of S.units){ if(u.dead || !u.type) continue; const v={ type:u.type, coopHex:u.coopHex, coopMods:u.coopMods, coopBy:u.coopBy, coopSW:u.coopSW, botIx:u.botIx, id:u.id, x:0, y:0, dead:false }; man(v, 1.8); if(u.coopHex) mods[u.coopHex+u.type]=u.coopMods;
@@ -2054111,7 +2054118,7 @@ let BFQ=null;
 
 
 
-let GVT_CV='41.33';
+let GVT_CV='41.34';
 let NX_CAP_MUL=4;
 
 
@@ -3207440,6 +3207447,13 @@ const RPA_FOOT=['sarge','rifleman','mgunner','bazooka','mortar','medic','flame',
 const RPA_BOT=['sarge','rifleman','mgunner','bazooka','minesweeper','mortar'];
 const RPA_POSE={ kingyeti:['kingyetistompa','kingyetistompb','kingyetihurl','kingyetihurt','kingyetiswingb','kingyetiwave','kingyeticrouch','kingyetireach','kingyetigrip','kingyetiko'], kingcroak:['kingcroakfire','kingcroakhurt'], princess:['princesspluck','princesshurt','princesshop','princesscharge'] };
 const RPA_ALIAS={ bbshow:'bbill', bbcannon:'tcannon', bbfighter:'skyfighter', bbv2:'skyace' };
+
+
+
+
+
+
+
 
 
 
