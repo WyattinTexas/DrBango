@@ -1957191,6 +1957191,7 @@ function cltFight(){ try{ const k=String(S.levelN|0); return CLT.set>0 && clvFig
 function cltVeh(v, L){ const M=VEH_TIERS, T9=Math.max(0, Math.round((L|0)*M/100)); return T9<=M? vehHP(v, T9) : vehHP(v, M)+(vehHP(v, M)-vehHP(v, M-1))*(T9-M); }
 function cltNum(v){ return (typeof v==='number' && isFinite(v))? v : null; }
 function cltTide(){ try{ if(!S.sq || S.coop || !cltFight()) return null; const o=CLV_ROWS[S.levelN|0].tide; return (o && typeof o==='object' && o.on===1)? o : null; }catch(e){ return null; } }
+function cltRung(){ return !!(S.sq && !S.bf && !S.raid && !S.momRaid && !S.coop && !S.rival && !S.train && S.tanBase && !S.tanBase.dead); }
 
 
 function cltReset(){ if(CLTS.cfg!==S.cfg){ CLTS.cfg=S.cfg; CLTS.knocked=0; CLTS.offs=new WeakSet(); } }
@@ -1957199,6 +1957200,12 @@ function cltWords(o){ const x=cltArg(o); return o.k==='losses'? (x===1? t('DO NO
 function cltState(o){ cltReset(); const x=cltArg(o); if(o.k==='losses'){ const L=S.lostLevel|0; return { ok:L<x, st:L>=x? 'lost' : 'open', prog:tf('%1 LOST', L) }; }
   return { ok:CLTS.knocked>=x, st:CLTS.knocked>=x? 'ok' : 'open', prog:Math.min(CLTS.knocked, x)+' / '+x }; }
 function cltStar(k){ try{ const P=CLV_ROWS[S.levelN|0].stars; return !!(P && ((P.s2 && P.s2.k===k) || (P.s3 && P.s3.k===k))); }catch(e){ return false; } }
+
+
+
+
+
+
 
 
 
@@ -2053616,7 +2053623,7 @@ let BFQ=null;
 
 
 
-let GVT_CV='41.28';
+let GVT_CV='41.29';
 let NX_CAP_MUL=4;
 
 
@@ -3205574,6 +3205581,7 @@ var CLT={ on:(function(){ try{ const q=/[?&]clt=([01])(?![\w])/.exec(location.se
 
 
 
+
 const CLT_K={ knockoff:3, losses:3 };
 var CLTS={ cfg:null, knocked:0, offs:null };
 
@@ -3205599,7 +3205607,13 @@ try{
     { const o=elvHp; elvHp=function(t9, L){ try{ if(L!=null && Object.prototype.hasOwnProperty.call(CLT_SRC, t9) && cltFight()){ const h=cltVeh(CLT_SRC[t9].v, L); if(h>0 && isFinite(h)){ CLT.n.veh++; return h; } } }catch(e){ cltErr('veh', e); } return o.apply(this, arguments); }; }
     if(typeof hndWants==='function' && typeof elvDoorKey==='function'){ const o=hndWants; hndWants=function(nm, D, a){ try{ const k=elvDoorKey(nm, a); if(/^\d+$/.test(k) && Object.prototype.hasOwnProperty.call(CLT_ROWS, k) && cltLive(k)){ CLT.n.page++; return false; } }catch(e){ cltErr('hnd', e); } return o.apply(this, arguments); }; }
     
-    { const o=tdlRung; tdlRung=function(){ const q=cltTide(); if(!q) return o.apply(this, arguments); return !!(S.sq && !S.bf && !S.raid && !S.momRaid && !S.coop && !S.rival && !S.train && S.tanBase && !S.tanBase.dead); }; }
+    
+    { const o=tdlGate; tdlGate=function(){ const q=cltTide(); if(!q) return o.apply(this, arguments);
+        if(!cltRung() || !sqRef() || tdlMercy()) return null;
+        const n=S.wave|0; if(n>TDL.WAVES || n>=S.cfg.waves.length) return null;
+        const w=S.cfg.waves[Math.max(0, n-1)]; if(!w) return null; if(n>=1 && (w.boss || w.piece || w.tease || w.premiere)) return null;
+        if(S.tanBase && S.tanBase.dead) return null;
+        return w; }; }
     { const o=tdlSize; tdlSize=function(){ const q=cltTide(), v=q? cltNum(q.n) : null; return (v!=null && v>0)? Math.max(1, Math.min(30, Math.round(v))) : o.apply(this, arguments); }; }
     { const o=tdlRows; tdlRows=function(w){ const q=cltTide(), who=(q && Array.isArray(q.who))? q.who.filter(function(t9){ return !!FDEF[t9]; }) : null; return (who && who.length)? who : o.apply(this, arguments); }; }
     { const o=tdlTick; tdlTick=function(dt){ const q=cltTide(); if(!q) return o.apply(this, arguments); const f0=cltNum(q.from); if(f0!=null && f0>1 && (S.wave|0)<f0) return;
