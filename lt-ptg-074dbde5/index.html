@@ -189962,7 +189962,7 @@ function campGrandArm(){
   const D=CAMP_DRESS[campBaseRung(S.levelN)];   
   if(D){
     if(D.rocks)  t.rocks=t.rocks.concat(D.rocks.map(r=>Object.assign({},r)));
-    if(D.trench){ t.trench={ w:D.trench.w, pts:D.trench.pts }; if(D.trench.multi) t.trench.multi=D.trench.multi; if(D.trench.crawl) t.trench.crawl=1; }   
+    if(D.trench && !(/* CARD-TNC (jumpr 6658, FROM SKYLAR 12/29/2026, a level editor card): THE TESTER'S COPY OF THE GAME ALONE: the dress digs no trench where the level's changes say trench:'none' (the tester lays its draft on lvlEdit); off ?tnc=0 */ !/[?&]tnc=0(&|$)/.test(location.search) && (function(){ try{ var tncE9=(typeof lvlEdit==='function')? lvlEdit(String(S.levelN)) : null; return !!(tncE9 && (tncE9.trench==='none' || tncE9.trench===0)); }catch(tncErr){ return false; } })())){ t.trench={ w:D.trench.w, pts:D.trench.pts }; if(D.trench.multi) t.trench.multi=D.trench.multi; if(D.trench.crawl) t.trench.crawl=1; }   
     if(D.balls)  t.balls=D.balls.map(b=>Object.assign({},b,{y:b.y0,dir:1,roll:0}));
     if(D.props)  t.props=(t.props||[]).concat(D.props.map(p=>Object.assign({},p)));
     
@@ -3210422,6 +3210422,18 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.lvr) GVT.lvr=lvrRead; }catch(e
         var key=(d.k==='rock')? 'rocks' : (d.k==='pond')? 'ponds' : 'pits', arr=t[key]||[];
         for(var i=0;i<arr.length;i++){ var o=arr[i]; if(o.__gvtx) continue; var q=obstDelNorm(key, o); if(Math.abs(q.x-d.x)<=3 && Math.abs(q.y-d.y)<=3){ arr.splice(i,1); n++; break; } } });
       return n; }catch(e){ return 0; } }
+  // CARD-TNC (jumpr 6658, board J2990, 12/29/2026, FROM SKYLAR by the Go Machine, a level editor card): his local tester's trench patch (harness/local-patches/trench.py), laid word for word
+  // by design/remove-trench-1229/editor/applyTNC.py; the dress line's read stands in THIS PAGE'S copy of the game alone (the players' game reads no level's trench field).
+  // REMOVE A LEVEL'S TRENCH (Skylar 12/29): trench:'none' in the level's changes = the dress digs no trench here. ?tnc=0 turns this off.
+  var TNC_ON=!/[?&]tnc=0(&|$)/.test(location.search);
+  function tncOwn(){ try{ var tncC=gvtxCur(); if(!tncC || tncC.park) return null; var tncD=CAMP_DRESS[campBaseRung(tncC.n)]; return (tncD && tncD.trench)? tncD.trench : null; }catch(tncErr){ return null; } }   // the trench the game digs on this level
+  function tncAt(wx,wy){ try{ return !!(TNC_ON && S.cfg && S.cfg.terrain && S.cfg.terrain.trench && typeof trenchAt==='function' && trenchAt(wx,wy)); }catch(tncErr){ return false; } }
+  function tncFresh(){ try{ PTH_C=null; }catch(tncErr){} try{ if(typeof rugPlateDrop==='function') rugPlateDrop(); }catch(tncErr){} }   // the path lays again and the baked floor paints again
+  function tncLive(){ try{ if(!lvtOK() || !S.cfg.terrain || S.park) return; var tncE=lvlEdit(ED.key)||{}; if(tncE.trench==='none' || tncE.trench===0) delete S.cfg.terrain.trench;
+      else { var tncG=tncOwn(); if(tncG){ var tncT={ w:tncG.w, pts:tncG.pts }; if(tncG.multi) tncT.multi=tncG.multi; if(tncG.crawl) tncT.crawl=1; S.cfg.terrain.trench=tncT; } else delete S.cfg.terrain.trench; } tncFresh(); }catch(tncErr){} }
+  function tncErase(){ if(!lvtCampN() || !TNC_ON) return; lvtSet('trench', 'none'); }
+  document.addEventListener('click', function(tncEv){ try{ var tncB=tncEv.target && tncEv.target.closest && tncEv.target.closest('#gvtxTncDel'); if(tncB){ tncEv.preventDefault(); tncErase(); } }catch(tncErr){} }, true);   // the Level panel's Remove the trench button (its own id, not a data-lvt button: the sync's mark check)
+  window.gvtxTrench={ own:tncOwn, at:tncAt, has:function(){ try{ return !!(S.cfg && S.cfg.terrain && S.cfg.terrain.trench); }catch(tncErr){ return false; } } };
   function obstDelAdd(kind, o){ if(!ED || ED.dead) return; ED.obstDel=ED.obstDel||[]; var q=obstDelNorm(kind, o); if(!ED.obstDel.some(function(d){ return d.k===q.k && d.x===q.x && d.y===q.y; })) ED.obstDel.push(q); edSync(); }
   function obstacleAt(wx,wy,any){
     var mh=mneAt(wx,wy); if(mh) return mh;   // CARD-FEY part 4 MNE: a mine (the level's own or placed) comes first: it drags, or the eraser takes it
@@ -3210476,7 +3210488,7 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.lvr) GVT.lvr=lvrRead; }catch(e
         ev.preventDefault(); ev.stopPropagation();
         var cv=document.getElementById('cv'); if(!cv) return; var r=cv.getBoundingClientRect();
         var w=cvWorld(ev.clientX,ev.clientY,r); var h=obstacleAt(w.x,w.y,ERASER); if(!ERASER && olkLocked()) h=null;   // CARD-OLK: locked (Move is off): nothing drags
-        if(ERASER){ if(h){ if(!h.obj.__gvtx) obstDelAdd(h.kind, h.obj); if(h.kind==='mines') mneGone(h.obj); h.arr.splice(h.idx,1); if(h.kind==='mines') edSync(); if(h.kind==='props'){ chmFresh(); edSync(); } if(h.kind==='gaps'){ nhlFresh(); edSync(); } } return; }
+        if(ERASER){ if(h){ if(!h.obj.__gvtx) obstDelAdd(h.kind, h.obj); if(h.kind==='mines') mneGone(h.obj); h.arr.splice(h.idx,1); if(h.kind==='mines') edSync(); if(h.kind==='props'){ chmFresh(); edSync(); } if(h.kind==='gaps'){ nhlFresh(); edSync(); } } else if(tncAt(w.x,w.y)) tncErase(); return; }
         if(!h) return;
         var o=h.obj, sx0=ev.clientX, sy0=ev.clientY;   // CARD-FEY part 4 MNE: a level's own mine, once really moved (5 px), is erased where it stood and placed where it goes
         function mv(e){ if(h.kind==='props' && !o.__gvtx){ if(Math.abs(e.clientX-sx0)<5 && Math.abs(e.clientY-sy0)<5) return; o=chmOwnToPlaced(h); }   // CARD-CHM
@@ -3210939,6 +3210951,7 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.lvr) GVT.lvr=lvrRead; }catch(e
     if('night' in e) s.push(e.night==null? 'night: game\'s own' : e.night? 'night' : 'day');
     if('stars' in e) s.push(e.stars? 'stars '+['s2','s3'].filter(function(q){ return e.stars[q]; }).map(function(q){ return (q==='s2'?'2':'3')+': '+lvtStarName(e.stars[q]); }).join(', ') : 'stars: game\'s own');
     ['bridge','bridge2'].forEach(function(brgF, brgI){ if(brgF in e) s.push(e[brgF]? 'bridge'+(brgI? ' (river 2)' : '')+' row '+e[brgF].y+(e[brgF].y2!=null? ' & '+e[brgF].y2 : '') : 'bridge: game\'s own'); });   // 12/29 Skylar
+    if('trench' in e) s.push((e.trench==='none' || e.trench===0)? 'trench removed' : 'trench: game\'s own');
     if('trains' in e) s.push(e.trains && e.trains.length? e.trains.length+' train track'+(e.trains.length>1? 's' : '')+' (every '+e.trains.map(function(t){ return t.every+'s'; }).join(', ')+')' : 'no train tracks');
     if('tide' in e) s.push(!e.tide? 'tide: game\'s own' : e.tide.on? 'tide ON'+(e.tide.who&&e.tide.who.length? ' ('+e.tide.who.map(fname).join('/')+')' : '')+(e.tide.n? ' '+e.tide.n+' a drop' : '')+(e.tide.gap!=null? ' every '+e.tide.gap+'s+' : '') : 'tide OFF');
     return s.join(' · '); }
@@ -3211005,6 +3211018,7 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.lvr) GVT.lvr=lvrRead; }catch(e
     if(e.bg!=null && (k.indexOf(':')>=0 || !LVT_BGS.some(function(b){ return b[0]===e.bg; }))) bad.push('unknown map background "'+e.bg+'"');
     if(e.stars!=null){ if(typeof e.stars!=='object') bad.push('stars is not an object'); else ['s2','s3'].forEach(function(q){ var v=e.stars[q]; if(v!=null && !(v && typeof v.k==='string' && /^[A-Za-z0-9_]{1,40}$/.test(v.k))) bad.push('bad star '+q.slice(1)); }); }
     if(e.trains!=null && (!Array.isArray(e.trains) || e.trains.length>12 || e.trains.some(function(t){ return !t || !isFinite(t.x) || !(+t.every>=1); }))) bad.push('train tracks must be a list of {x, every}');
+    if(e.trench!=null && e.trench!=='none' && e.trench!==0) bad.push('trench must be \'none\' (removed) or absent');
     if(e.tide!=null){ var td=e.tide; if(typeof td!=='object' || (td.on!==0 && td.on!==1)) bad.push('tide must be on or off'); else (td.who||[]).forEach(function(t){ if(typeof FDEF!=='object' || !FDEF[t]) bad.push('tide: unknown enemy "'+t+'"'); }); }
     var i=k.indexOf(':'); if(i>0 && !gvtxParkLevels(k.slice(0,i))) bad.push('unknown park');
     return bad; }
@@ -3211384,7 +3211398,7 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.lvr) GVT.lvr=lvrRead; }catch(e
   // --- LEVEL panel (Wyatt 12/11): the tan toy box's HP, the 2nd/3rd star challenges, the level's own tide (on/off, who, how many, how often).
   // Kept with the level's other changes as box / stars / tide; the game reads them from LVL_EDIT (lvtBox, its lcsRoll + tide wraps).
   // In ED.lvt (and a stored change) a field that is set = your change; null = back to the game's own (clears a saved one); missing = as saved / built.
-  var LVT_FIELDS=['box','stars','tide','bg','night','say','spyCloak','trains','bridge','bridge2']   /* CARD-EUF (jumpr 6225, Wyatt 12/15/2026): the Tan spy's stealth, seconds (the game's sec:CARD-EUF reads it) */, LVT_C=null, LVT_HIDE=null;   // 12/13: say = Sarge's line per wave (edited from the Waves panel)
+  var LVT_FIELDS=['trench','box','stars','tide','bg','night','say','spyCloak','trains','bridge','bridge2']   /* CARD-EUF (jumpr 6225, Wyatt 12/15/2026): the Tan spy's stealth, seconds (the game's sec:CARD-EUF reads it) */, LVT_C=null, LVT_HIDE=null;   // 12/13: say = Sarge's line per wave (edited from the Waves panel)
   function lvtCache(){ if(!LVT_C) LVT_C=edAll(); return LVT_C; }
   function lvtMine(k){ if(ED && !ED.dead && ED.key===k && ED.lvt) return ED.lvt; var d=lvtCache()[k]; if(!d) return null; var o=null;
     LVT_FIELDS.forEach(function(f){ if(f in d) (o=o||{})[f]=d[f]; }); return o; }
@@ -3211419,6 +3211433,7 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.lvr) GVT.lvr=lvrRead; }catch(e
   // put a change on the fight on screen too (the stars are read live from lvlEdit)
   function lvtLive(f){ try{ var e=lvlEdit(ED.key)||{};
     if(f==='box' && S.tanBase && !S.tanBase.dead){ var hp=(e.box>0)? Math.round(e.box) : lvtGameBox(); if(hp>0){ var r=(S.tanBase.hpMax>0)? S.tanBase.hp/S.tanBase.hpMax : 1; S.tanBase.hpMax=hp; S.tanBase.hp=Math.max(1, Math.round(hp*r)); } }
+    if(f==='trench') tncLive();   // 12/29 Skylar: the trench removed / put back
     if(f==='tide'){ if(e.tide && typeof e.tide==='object') S.cfg.lvtTide=edClean(e.tide); else delete S.cfg.lvtTide; }
     if(f==='bridge' || f==='bridge2') brgLive();   // 12/29 Skylar: the bridge's row
     if(f==='night' && !S.park && S.cfg.terrain){ var nt=(e.night===0 || e.night===1)? e.night===1 : lvtGameNight(lvtCampN()); if(nt) S.cfg.terrain.night=1; else delete S.cfg.terrain.night; }
@@ -3211488,6 +3211503,11 @@ setTimeout(function(){ try{ if(window.GVT && !GVT.lvr) GVT.lvr=lvrRead; }catch(e
       [['bridgeY','y'],['bridgeY2','y2']].forEach(function(brgBk){ if(brgR[brgBk[0]]==null) return; var brgGy=(brgOwn9 && brgOwn9[brgBk[0]]!=null)? Math.round(brgOwn9[brgBk[0]]+brgOff9) : null;
         h+='<div style="display:flex;align-items:center;gap:4px;margin-top:3px;font-size:11px"><span style="min-width:52px">'+(brgBk[1]==='y2'? 'Bridge 2' : 'Row')+'</span><input data-brg="'+brgI+':'+brgBk[0]+'" type="number" step="10" value="'+Math.round(brgR[brgBk[0]])+'" style="width:60px;'+inS+'"><span style="opacity:.65">game\'s '+(brgGy!=null? brgGy : '?')+'</span></div>'; });
       h+='<div style="margin-top:3px">'+rst(brgF)+'</div></div>'; }); }
+    // the trench (12/29 Skylar)
+    if(TNC_ON && n){ var tncOwn9=tncOwn(), tncNow=!!(S.cfg.terrain && S.cfg.terrain.trench);
+      h+='<div style="border-top:1px solid #3a4030;padding:5px 0"><b>Trench</b>'+tag('trench')+'<div style="font-size:11px;opacity:.7">'+(tncOwn9? 'the game digs a trench on this level ('+((tncOwn9.pts||[]).length+((tncOwn9.multi||[]).length? ' + '+tncOwn9.multi.length+' more cuts' : ''))+' points); the eraser takes it too' : 'no trench on this level')+'</div>';
+      if(tncOwn9) h+='<div style="display:flex;align-items:center;gap:4px;margin-top:3px;font-size:11px">'+(tncNow? '<button id="gvtxTncDel" title="no trench on this level (kept with the level\'s changes)" style="'+btnS(null)+';padding:3px 7px">Remove the trench</button>' : '<span style="color:#e0a070">removed</span>')+rst('trench')+'</div>';
+      h+='</div>'; }
     // train tracks (12/16)
     var TL=trkMine(), mn=trkMin(), gk9=(ED && ED.gk) || 1;
     if(TET_ON){ h+='<div style="border-top:1px solid #3a4030;padding:5px 0"><b>Train tracks</b>'+tag('trains')+'<div style="font-size:11px;opacity:.7">straight top-to-bottom railways. A train comes down each one on its own timer and runs over anything on the ground on the track, yours or theirs (not planes). x = where the track sits; every = seconds between trains (fastest '+mn+' s on this map); first = seconds to the first train.</div>';
