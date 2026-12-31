@@ -1958274,42 +1958274,68 @@ function rzlRig(o){ if(o && typeof o==='object'){ for(const k of ['on','mip','ms
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function cewRx(u){ return (CEW.door.pat? CEW_RX3 : CEW_RX).test(u); }
+
 function cewErr(w, e){ CEW.err++; if(CEW.log.length<40) CEW.log.push([w, String(e && e.message || e).slice(0,120)]); }
 function cewDoor(name, fn, again){ try{ if(typeof fn!=='function') return 0; for(const d of CEW_DOORS) if(d.name===name){ d.fn=fn; d.again=again? 1 : 0; return 1; } CEW_DOORS.push({ name:String(name), fn:fn, again:again? 1 : 0 }); return 1; }catch(e){ return 0; } }
 
-function cewMake(i){ const s=i? CEW.big : 64, c=document.createElement('canvas'); c.width=s; c.height=s; CEW.w[i]=c; CEW.g[i]=c.getContext('2d');
+function cewMake(i){ const s=i? CEW.big : 64, c=document.createElement('canvas'); c.width=s; c.height=s; CEW.w[i]=c; CEW.g[i]=c.getContext('2d'); if(!i) CEW.g[0].fillStyle=CEW_RED;
   try{ c.addEventListener('contextlost', function(){ CEW.told=1; CEW.n.told++; }); c.addEventListener('contextrestored', function(){ CEW.told=1; cewAsk('told'); }); }catch(x){}   
   return CEW.g[i]; }
 function cewPaint(){   
-  try{ for(let i=0;i<2;i++){ const g=CEW.g[i]||cewMake(i); if(!g) return 0; const s=CEW.w[i].width; g.fillRect(0, 0, s, s); if(!(g.getImageData(s>>1, s>>1, 1, 1).data[3]>0)) return 0; } return 1; }catch(x){ return 0; } }
+  try{ for(let i=0;i<2;i++){ const g=CEW.g[i]||cewMake(i); if(!g) return 0; const s=CEW.w[i].width; g.cewPv=CEW.pv;   
+      g.fillRect(0, 0, s, s); const d=g.getImageData(s>>1, s>>1, 1, 1).data; if(!(d[3]>0)) return 0; if(!i) CEW.rl=(d[0]<128 && g.fillStyle===CEW_RED)? 1 : 0; } return 1; }catch(x){ return 0; } }
+function cewRed(){ try{ const g=CEW.g[0], s=CEW.w[0].width; g.cewPv=CEW.pv; g.fillStyle='#00ff00'; g.fillRect(0, 0, s, s); g.fillStyle=CEW_RED; g.fillRect(0, 0, s, s); }catch(x){} }
 function cewDot(i){ try{ const s=CEW.w[i].width; return CEW.g[i].getImageData(s>>1, s>>1, 1, 1).data[3]>0? 1 : 0; }catch(x){ return -1; } }
 function cewBlank(c){ const d=c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for(let i=3;i<d.length;i+=4) if(d[i]) return 0; return 1; }
 function cewSparse(c){ const d=c.getContext('2d').getImageData(0, 0, c.width, c.height).data, f=Math.max(1, Math.ceil(c.width*c.height*0.02)); let n=0; for(let i=3;i<d.length;i+=4) if(d[i] && ++n>=f) return 0; return 1; }
 function cewHid(){ try{ return document.hidden? 1 : 0; }catch(x){ return 0; } }
+function cewMark(v){ CEW.fs=v; CEW.fm=Math.max(CEW.fg, Math.min(160, v*1.6)); }
+function cewCalm(){   
+  const n=performance.now(); CEW.fu=n+250; if(CEW.fo && n-CEW.fl<=2000) return (CEW.fk>=3 && CEW.fl-CEW.fb>=45 && n-CEW.fl<=CEW.fm)? 1 : 0;
+  const id=++CEW.fi, f=function(){ if(id!==CEW.fi) return; const t=performance.now(), g=t-CEW.fl; if(CEW.fk>=0 && !(CEW.pv>0 && t-CEW.pvAt<30000)) cewMark(CEW.fs+(Math.min(g, 250)-CEW.fs)*0.1);
+    if(CEW.fk<0 || g>CEW.fm){ CEW.fk=0; CEW.fb=t; } else CEW.fk++; CEW.fl=t; if(t<CEW.fu) requestAnimationFrame(f); else CEW.fo=0; };   
+  CEW.fo=1; CEW.fk=-1; CEW.fl=n; try{ requestAnimationFrame(f); }catch(x){ CEW.fo=0; } return 0; }
+function cewQuiet(f, ms, by){ by=by||performance.now()+ms; if(!CEW.door.all || performance.now()>=by || cewHid() || cewCalm()){ f(); return; } setTimeout(function(){ cewQuiet(f, ms, by); }, 100); }
+function cewThen(why, ms){ const ev=CEW.ev; cewQuiet(function(){ if(ev===CEW.ev) cewAsk(why); }, ms); }
 function cewAsk(why){   
   try{ if(CEW.on!==1 || !CEW.laid || cewHid()) return; const now=performance.now(); if(now<CEW.rest) return;
     CEW.n.ask++; const a=cewDot(0), b=cewDot(1); if(a!==1) CEW.lost|=1; if(b!==1) CEW.lost|=2;
-    if(!CEW.lost && !CEW.told) return;   
+    if(!CEW.lost && !CEW.told){ CEW.f0=CEW.fs; return; }   
     if(!cewPaint()){ CEW.n.down++; if(++CEW.down<=150 && !CEW.rt) CEW.rt=setTimeout(function(){ CEW.rt=0; cewAsk('retry'); }, CEW.retry); return; }   
-    const kind=CEW.told? 3 : CEW.lost; CEW.lost=0; CEW.told=0; CEW.down=0; cewHeal(kind, why);
+    const kind=(CEW.told || CEW.rl)? 3 : CEW.lost; CEW.lost=0; CEW.told=0; CEW.down=0; cewHeal(kind, why);
   }catch(x){ cewErr('ask', x); } }
 function cewTick(){   
   try{ if(CEW.on!==1) return; const now=performance.now(), gap=now-CEW.last; CEW.last=now; if(cewHid()) return;
-    if(gap>CEW.late){ CEW.n.late++; CEW.next=now+CEW.msMenu; cewAsk('late'); return; }
-    if(now>=CEW.next){ let play=0; try{ play=(S.mode==='play')? 1 : 0; }catch(x){} CEW.next=now+(play? CEW.ms : CEW.msMenu); cewAsk('beat'); } }catch(x){ cewErr('tick', x); } }
+    if(gap>CEW.late){ CEW.n.late++; CEW.next=now+CEW.msMenu; cewThen('late', 2000); return; }
+    if(now>=CEW.next){ let play=0; try{ play=(S.mode==='play')? 1 : 0; }catch(x){} CEW.next=now+(play? CEW.ms : CEW.msMenu); if(play || (CEW.pv>0 && now-CEW.pvAt<30000)) cewThen('beat', 1000); else cewAsk('beat'); } }catch(x){ cewErr('tick', x); } }
 function cewShow(){   
   try{ if(CEW.on!==1) return; if(cewHid()){ if(!CEW.hidAt) CEW.hidAt=performance.now(); return; }
-    const away=CEW.hidAt? performance.now()-CEW.hidAt : 0; CEW.hidAt=0; CEW.n.show++; CEW.last=performance.now(); cewAsk('show');
-    setTimeout(function(){ cewAsk('show'); if(away>=CEW.lookMs) cewLook(); }, 600); }catch(x){ cewErr('show', x); } }
+    const back=performance.now(), away=CEW.hidAt? back-CEW.hidAt : 0; CEW.hidAt=0; CEW.n.show++; CEW.last=back; cewAsk('show');
+    setTimeout(function(){ const w=function(){ return CEW.pv>0 && CEW.pvAt>=back; }; if(!CEW.door.all || !w()) cewAsk('show'); if(away>=CEW.lookMs && !CEW.lost && !CEW.told && !w()) cewLook(); }, 600); }catch(x){ cewErr('show', x); } }
 
 function cewHeal(kind, why, skip){ const now=performance.now(); CEW.ev++; CEW.n.ev++; CEW.at=now; CEW.kind=kind; CEW.whyLast=String(why||'');
-  if(kind===3){ CEW.n.both++; CEW.pv++; CEW_SD.clear(); CEW.sq.length=0; CEW.sb=CEW.sbm; cewLate(); CEW.pvAt=now; CEW.bk.length=0; CEW.sr=0; CEW.sw=0; CEW.fr=0; clearTimeout(CEW.lt); CEW.lc=0; CEW.lt=setTimeout(cewLater, 6000); setTimeout(function(){ if(CEW.dd!==CEW.pv) CEW.sq.length=0; }, 31000); clearTimeout(CEW.stm); CEW.stm=0; CEW.bw=0; if(CEW.door.settle){ CEW.bw=1; CEW.stm=setTimeout(cewSettle, 1500); } } else if(kind===1) CEW.n.small++; else if(kind===2) CEW.n.big++; else CEW.n.lookHeal++;
+  if(kind===3){ CEW.n.both++; CEW.pv++; const re=(CEW.rl || (CEW.al>0 && CEW.al===CEW.pv-1 && (CEW.q.length || CEW.pend>0)))? 1 : 0; CEW.al=(re && CEW.door.all)? CEW.pv : -1; CEW.lf=(re || !CEW.door.all)? 0 : now+CEW.gs; CEW.em=null; CEW.dn=0; CEW.up=0; CEW.qh=-1e9; CEW.sc=0; CEW.ac=0; cewMark(CEW.f0); CEW.n.real+=CEW.rl; CEW.rl=0; cewRed(); if(CEW.door.all){ CEW.next=now+CEW.bn; clearTimeout(CEW.rt); CEW.rt=0; } CEW_SD.clear(); cewLate(); CEW.pvAt=now; CEW.bk.length=0; CEW.sr=0; CEW.sw=0; CEW.fr=0; clearTimeout(CEW.lt); CEW.lc=0; CEW.lt=setTimeout(cewLater, 6000); clearTimeout(CEW.stm); CEW.stm=0; CEW.bw=0; if(CEW.door.settle){ CEW.bw=1; CEW.stm=setTimeout(cewSettle, CEW.al===CEW.pv? CEW.gs : 1500); } } else if(kind===1) CEW.n.small++; else if(kind===2) CEW.n.big++; else CEW.n.lookHeal++;
   CEW.evs.push(now); while(CEW.evs.length && now-CEW.evs[0]>30000) CEW.evs.shift();
   if(CEW.evs.length>=6){ CEW.evs.length=0; CEW.rest=now+30000; CEW.n.rest++; if(++CEW.rests>=3){ CEW.on=2; CEW.why.rest='lost 18 times in a short while: this section stands down for the session'; } }   
   cewDoors(kind, 0, skip);
   CEW.pa=0; if(CEW.pend>0 || CEW.q.length){ clearTimeout(CEW.pt); CEW.pt=setTimeout(cewAgain, 2500); } }
 function cewAgain(){ clearTimeout(CEW.pt); CEW.pt=0;   
+  if(CEW.door.all && !cewHid() && !cewCalm()){ const t=performance.now(); if(!CEW.ac) CEW.ac=t; if(t-CEW.ac<1000){ CEW.pt=setTimeout(cewAgain, 100); return; } } CEW.ac=0;   
   if((CEW.pend>0 || CEW.q.length) && ++CEW.pa<16) CEW.pt=setTimeout(cewAgain, 2500); else CEW.pend=0;
   try{ if(CEW.on===1 && CEW.door.again && CEW.gn>0){ CEW.gn=0; CEW.n.again++; cewDoors(CEW.kind, 1); } }catch(x){ cewErr('again', x); } }
 function cewDoors(kind, pass, skip){ const D=CEW.door, N=CEW.n, all=(kind===3);
@@ -1958352,13 +1958378,13 @@ function cewDoors(kind, pass, skip){ const D=CEW.door, N=CEW.n, all=(kind===3);
     try{ if(D.rsq && typeof RSQ==='object' && RSQ && RSQ.d){ let n=0; for(const k in RSQ.d){ const d=RSQ.d[k]; if(d && d.cv && !d.busy && gone(d.cv)){ d.cv=null; d.ck=''; n++; } } N.rsq+=n; } }catch(x){ cewErr('rsq', x); }   
     try{ if(D.buh && typeof BUH==='object' && BUH && BUH.pic){ let n=0; for(const id in BUH.pic){ const r=BUH.pic[id]; if(r && r.cv && gone(r.cv)){ delete BUH.pic[id]; n++; } } N.buh+=n; } }catch(x){ cewErr('buh', x); } }   
   if(pass && CEW.pv>0){ try{ if(D.fam) cewFam(); }catch(x){ cewErr('fam', x); } try{ if(D.pics) cewAtl(); }catch(x){ cewErr('atl', x); } }   
-  { const one=pass? ((CEW.pv>0 && CEW.one!==CEW.pv)? 1 : 0) : (all? 1 : 0); if(pass && one) CEW.one=CEW.pv; if(one || !pass) cewMore(one, pass); }   
+  { const one=pass? ((CEW.pv>0 && CEW.one!==CEW.pv && (CEW.pa>=16 || (!CEW.q.length && !(CEW.pend>0))))? 1 : 0) : (all? 1 : 0); if(pass && one) CEW.one=CEW.pv; if(one || !pass) cewMore(one, pass); }   
   try{ if(D.tray && typeof fd2Drop==='function'){ fd2Drop(); N.tray++; } }catch(x){ cewErr('tray', x); }   
   try{ if(D.cfz && typeof cfzSweep==='function'){ cfzSweep(1, 0); N.cfz++; } }catch(x){ cewErr('cfz', x); }
   if(D.hung) for(const d of CEW_DOORS.slice()){ if(pass && !d.again) continue; try{ d.fn(kind, pass); N.hung++; }catch(x){ cewErr('door:'+d.name, x); } } }
 function cewGone(c){ try{ return (c && c.width>0 && c.height>0)? cewBlank(c) : 0; }catch(x){ return 1; } }
 function cewMore(all, again){ const D=CEW.door, N=CEW.n, go=function(k, f){ try{ if(D[k]) N[k]+=f()|0; }catch(x){ cewErr(k, x); } }, zero=function(c){ try{ c.width=0; c.height=0; }catch(x){} return 1; }, out=function(c){ return (all || cewGone(c))? 1 : 0; };   
-  if(all && again && D.clg) try{ if(typeof clgMpzLet==='function') clgMpzLet(); cewTown(1); }catch(x){ cewErr('clg2', x); }   
+  if(all && again && D.clg){ try{ if(typeof clgMpzLet==='function') clgMpzLet(); }catch(x){ cewErr('clg2', x); } const pv=CEW.pv; cewQuiet(function(){ if(pv===CEW.pv && CEW.on===1) cewTown(1); }, 4000); }   
   go('still', function(){ if(typeof DLGP!=='object' || !DLGP || !DLGP.pics || typeof dlgOff!=='function') return 0; let n=0;   
     for(const p of Array.from(DLGP.pics)){ const c=p[1] && p[1].cv; if(c && out(c)){ DLGP.pics.delete(p[0]); n+=zero(c); } }   
     if(!all && !n){ for(const id of ['dlgBack', 'dlgMid', 'dlgFront']){ const c=document.getElementById(id); if(c && cewGone(c)) n++; } if(!n) return 0; }
@@ -1958385,6 +1958411,17 @@ function cewMore(all, again){ const D=CEW.door, N=CEW.n, go=function(k, f){ try{
     t(function(){ if(typeof GL!=='object' || !GL || !GL.pat) return 0; GL.pat=null; if(GL.open && typeof glDraw==='function') glDraw(); return 1; });   
     t(function(){ if(typeof PBV2!=='object' || !PBV2 || !PBV2.pat) return 0; PBV2.pat=null; return 1; });   
     t(function(){ let k=0; if(typeof BARM_FP==='object' && BARM_FP) for(const h in BARM_FP){ delete BARM_FP[h]; k++; } if(typeof BARM_GR!=='undefined' && BARM_GR){ BARM_GR=null; BARM_PT=null; k++; } return k; });   
+    t(function(){ if(typeof BJ1218_1!=='object' || !BJ1218_1 || !BJ1218_1.nw) return 0; const K=BJ1218_1.cols; bin(BJ1218_1.warp); BJ1218_1.nw=0; if(K && !again && K.v && K.v.some(function(q){ return q>0; })) K.cewPv=CEW.pv; else if(!K || K.cewPv!==CEW.pv) BJ1218_1.cols=null; return 1; });   
+    
+    t(function(){ return (typeof BSTX==='object' && BSTX)? bin(BSTX.T) : 0; });   
+    t(function(){ if(typeof TDP_PIC!=='object' || !TDP_PIC || typeof tdpFlush!=='function') return 0; const k=Object.keys(TDP_PIC.bake).length; if(k) tdpFlush(); return k; });   
+    t(function(){ if(typeof CCN_O6!=='object' || !CCN_O6 || !CCN_O6.sil) return 0; CCN_O6.sil=null; return 1; });   
+    t(function(){ if(typeof KRA_P==='undefined' || !KRA_P) return 0; KRA_P=null; return 1; });   
+    t(function(){ const X=S.tex; if(!X || !X.bands || !X.key) return 0; let k=0; for(const q in X.bands) if(X.bands[q] && X.bands[q]!==1) k+=zero(X.bands[q]); X.key=''; return k; });   
+    t(function(){ if(!S.hrd || !S.hrd.art) return 0; if(S.hrd.art.c) zero(S.hrd.art.c); S.hrd.art=null; return 1; });   
+    t(function(){ const I=S.raid && S.raid.imh; let k=0; if(I) for(const L of [I.holes, I.patches]) for(const r of L||[]) if(r && r.cv){ k+=zero(r.cv); r.cv=null; } return k; });   
+    t(function(){ if(typeof FYM!=='object' || !FYM || !FYM.cuts || !FYM.cuts.size) return 0; for(const r of FYM.cuts.values()) if(r && r.bm) for(const c of r.bm.values()) zero(c); FYM.cuts.clear(); FYM.cutIm=null; return 1; });   
+    t(function(){ let k=0; if(typeof DDRC==='object' && DDRC && typeof DDRC.drop==='function'){ DDRC.drop(); k=(S.raid && S.raid.ddr)? 1 : 0; } if(typeof CSW==='object' && CSW && CSW.cv){ k+=zero(CSW.cv); CSW.cv=null; } if(typeof CSU==='object' && CSU) for(const q of ['cvE', 'cvW']) if(CSU[q]){ k+=zero(CSU[q]); CSU[q]=null; } return k; });   
     t(function(){ return (typeof SSC==='object' && SSC)? bin(SSC.lit) : 0; }); t(function(){ return (typeof LCD==='object' && LCD)? bin(LCD.bake) : 0; }); t(function(){ return (typeof WTG==='object' && WTG)? bin(WTG.tile) : 0; });   
     t(function(){ if(typeof MFS!=='object' || !MFS || !MFS.bake || MFS.bake===1) return 0; zero(MFS.bake); MFS.bake=null; MFS.bakeKey=''; return 1; });   
     t(function(){ if(typeof SHW!=='object' || !SHW || !(SHW.act || SHW.sheet)) return 0; if(typeof shwActFree==='function') shwActFree(); if(typeof shwSheetFree==='function') shwSheetFree(); return 1; });   
@@ -1958434,18 +1958471,18 @@ function cewFam(){
   CEW.n.fam+=n;
   if((n || busy) && CEW.fr<4){ CEW.fr++; CEW.gn++; if(!CEW.pt){ CEW.pa=0; CEW.pt=setTimeout(cewAgain, 2500); } }   
   return n; }
-function cewAtl(){   
+function cewAtl(over){   
   let n=0; try{ if(CEW.door.atl && window.__AWG && typeof __AWG.srcs==='function'){ const L=__AWG.srcs();
-      for(let i=0;i<L.length;i++){ const im=L[i]; if(im instanceof HTMLImageElement && CEW_GAVE.get(im)!==CEW.pv && CEW_SEEN.get(im)!==CEW.pv){ CEW.q.unshift(im); n++; } } } }catch(x){ cewErr('atl', x); }
-  if(n){ CEW.n.atl+=n; if(!CEW.qt){ CEW.qt=1; setTimeout(cewPicTurn, 0); } } return n; }
+      for(let i=0;i<L.length;i++){ const im=L[i]; if(im instanceof HTMLImageElement && CEW_GAVE.get(im)!==CEW.pv && (over || CEW_SEEN.get(im)!==CEW.pv)){ if(CEW.al===CEW.pv && CEW_BO.get(cewKey(String(im.getAttribute('src')||'')))===CEW.pv){ CEW_SEEN.set(im, CEW.pv); continue; } CEW.q.unshift(im); n++; } } } }catch(x){ cewErr('atl', x); }   
+  if(n){ CEW.n.atl+=n; if(!over) cewGo(); } return n; }
 
 function cewNat(){ try{ if(window.__AWG && __AWG.nat && __AWG.nat.set) return __AWG.nat; }catch(x){} return Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'); }
 function cewDead(im){   
   try{ if(!im || !im.complete || !(im.naturalWidth>0)) return ''; const E=Element.prototype; if(!E.hasAttribute.call(im, 'src') || E.hasAttribute.call(im, 'srcset')) return '';   
     const u=E.getAttribute.call(im, 'src'); return (u && u.length>40 && u.lastIndexOf('data:image/svg+xml', 0)===0 && cewRx(u))? u : ''; }catch(x){ return ''; } }
 function cewPaints(im){   
-  try{ CEW.ld=null; let g=CEW.tg; if(!g){ const c=document.createElement('canvas'); c.width=24; c.height=24; g=CEW.tg=c.getContext('2d'); if(!g) return 576; }
-    g.clearRect(0, 0, 24, 24); const D=(window.__AWG && typeof __AWG.di==='function')? __AWG.di() : null; if(D) D.call(g, im, 0, 0, 24, 24); else g.drawImage(im, 0, 0, 24, 24);     const d=g.getImageData(0, 0, 24, 24).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]) n++; CEW.ld=d; return n; }catch(x){ CEW.ld=null; return 576; } }
+  try{ let g=CEW.tg; if(!g){ const c=document.createElement('canvas'); c.width=24; c.height=24; g=CEW.tg=c.getContext('2d'); if(!g) return 576; }
+    g.clearRect(0, 0, 24, 24); const D=(window.__AWG && typeof __AWG.di==='function')? __AWG.di() : null; if(D) D.call(g, im, 0, 0, 24, 24); else g.drawImage(im, 0, 0, 24, 24);     const d=g.getImageData(0, 0, 24, 24).data; let n=0; for(let i=3;i<d.length;i+=4) if(d[i]) n++; return n; }catch(x){ return 576; } }
 function cewForget(u){ try{ const nat=cewNat(), k=new Image(); k.loading='lazy'; k.crossOrigin='anonymous'; nat.set.call(k, u); Element.prototype.removeAttribute.call(k, 'src'); }catch(x){} }
 function cewKey(u){ let a=u.length|0, b=7; for(let i=0, n=u.length;i<n;i++){ const c=u.charCodeAt(i); a=(Math.imul(a, 31)+c)|0; b=(Math.imul(b, 131)+c)|0; } return u.length+':'+a+':'+b; }
 function cewFresh(u, key){   
@@ -1958453,7 +1958490,7 @@ function cewFresh(u, key){
   const k=key||cewKey(u); if(CEW_FR.get(k)===CEW.pv) return 1; if(CEW_FR.size>=6000) CEW_FR.clear(); CEW_FR.set(k, CEW.pv); cewForget(u); CEW.n.forgot++; return 1; }
 function cewDrawn(im, viaCx){   
   const u=cewDead(im); if(!u){ if(im.complete) CEW_SEEN.set(im, CEW.pv); return; }   
-  CEW_SEEN.set(im, CEW.pv); CEW.q.push(im); CEW.n[viaCx? 'draw' : 'drawAny']++; if(!CEW.qt){ CEW.qt=1; setTimeout(cewPicTurn, 0); } }
+  CEW_SEEN.set(im, CEW.pv); if(CEW.al===CEW.pv || CEW.lf>0){ const k=CEW.q.indexOf(im); if(k>0) CEW.q.splice(k, 1); if(k) CEW.q.unshift(im); } else CEW.q.push(im); CEW.n[viaCx? 'draw' : 'drawAny']++; cewGo(); }
 function cewLate(){   
   if(!CEW.sl) try{ const P=HTMLImageElement.prototype, cur=Object.getOwnPropertyDescriptor(P, 'src');
       if(cur && cur.set && cur.get && cur.configurable){ Object.defineProperty(P, 'src', { configurable:true, enumerable:cur.enumerable, get:cur.get,
@@ -1958507,7 +1958544,7 @@ function cewWatch(){
   CEW.mo=new MutationObserver(function(R){ if(CEW.on!==1 || !CEW.door.laid) return; try{ for(const r of R){ if(r.type==='attributes'){ one(r.target); continue; }
         for(const a of r.addedNodes){ if(a.nodeType!==1) continue; one(a); if(a.firstElementChild){ for(const e of a.querySelectorAll('img,image')) one(e); if(!CEW.tw && a.querySelector('pattern,mask')) cewTileSoon(); } } } }catch(x){ cewErr('laid', x); } });
   CEW.mo.observe(document, { childList:true, subtree:true, attributes:true, attributeFilter:['href'] }); }
-function cewGive(im, u){ cewEvid();   
+function cewGive(im, u){   
   const nat=cewNat(), E=Element.prototype, rm=E.removeAttribute, pv=CEW.pv; if(!nat || !nat.set) return 0;
   CEW_GAVE.set(im, pv); CEW_SEEN.set(im, pv); const s=cewSide(u, nat); CEW.pend++; CEW.n.pics++;
   const swap=function(st){ let mine=0; try{ mine=(E.getAttribute.call(im, 'src')===u)? 1 : 0; }catch(x){}
@@ -1958533,59 +1958570,23 @@ function cewAll(fn){
   try{ if(typeof ODL==='object' && ODL && ODL.d) for(const k in ODL.d){ const d=ODL.d[k]; if(d){ one(d.cur); if(d.raw!==d.cur) one(d.raw); } } }catch(x){}
   try{ if(typeof IMG==='object' && IMG) take(IMG); }catch(x){}
   try{ const D=document.images; for(let i=0;i<D.length;i++) one(D[i]); }catch(x){} }
-function cewPics(){ cewAll(function(im){ if(CEW_GAVE.get(im)!==CEW.pv && CEW_SEEN.get(im)!==CEW.pv) CEW.q.push(im); }); try{ cewAtl(); }catch(x){ cewErr('atl', x); } if(CEW.q.length && !CEW.qt){ CEW.qt=1; setTimeout(cewPicTurn, 0); } }
-function cewOff(a, b){ let n=0; for(let i=0;i<2304;i+=4){ const x=a[i+3], y=b[i+3]; if(x-y>24 || y-x>24){ n++; continue; } if(x>40){ let d=a[i]-b[i]; if(d>32 || d<-32){ n++; continue; } d=a[i+1]-b[i+1]; if(d>32 || d<-32){ n++; continue; } d=a[i+2]-b[i+2]; if(d>32 || d<-32) n++; } } return n; }
-function cewEvid(){ if(CEW.dd!==CEW.pv){ CEW.dd=CEW.pv; if(CEW.sq.length && !CEW.sg){ CEW.sg=1; setTimeout(cewSameGo, 0); } } }
-function cewSameGo(){ CEW.sg=0; if(CEW.dd!==CEW.pv) return; while(CEW.sq.length && CEW.sn<CEW.sx){ const a=CEW.sq.splice(0, 4); cewSame(a[0], a[1], a[2], a[3]); } }
-function cewSpace(f, first){ if(first) CEW.lq.unshift(f); else CEW.lq.push(f); cewSpaceArm(); }
-function cewSpaceArm(){ if(CEW.lg || !CEW.lq.length) return; CEW.lg=1; const w=CEW.lw-(performance.now()-CEW.la); setTimeout(cewSpaceGo, w>0? w : 0); }
-function cewSpaceGo(){ CEW.lg=0; let did=0; while(CEW.lq.length && !did){ const f=CEW.lq.shift(); try{ did=f()? 1 : 0; }catch(x){ cewErr('same', x); } } if(did) CEW.la=performance.now(); cewSpaceArm(); }
-function cewRef(s, k, pv){   
-  s.rw=[]; let n=0, b0=null; try{ CEW_SEEN.set(k, pv); }catch(x){}   
-  const settle=function(d, rd){ s.d=d; s.rd=rd; const W=s.rw; s.rw=null; for(let i=0;i<W.length;i++){ try{ W[i](); }catch(x){ cewErr('same', x); } } };
-  const again=function(){ const f=n>0? 1 : 0; setTimeout(function(){ cewSpace(look, f); }, 400); };
-  const look=function(){ if(pv!==CEW.pv){ settle(null, 1); return 0; } let b=null; n++;
-    try{ const t0=performance.now(), p=cewPaints(k); CEW.sms+=performance.now()-t0; CEW.n.twinLk++; if(CEW.ld && p>=(CEW.door.part? CEW.pm : 1)) b=CEW.ld; }catch(x){ b=null; }
-    if(n===1){ if(b){ const W=s.rw; let all=1; for(let i=0;i<W.length;i++){ if(cewOff(W[i].a, b)>CEW.sm){ all=0; break; } } if(all){ settle(b, 1); return 1; } }   
-      b0=b; again(); return 1; }
-    if(b && b0 && cewOff(b, b0)<=2){ settle(b, 2); return 1; }
-    if(n>=4){ settle(null, 1); return 1; }
-    b0=b; again(); return 1; };
-  again(); }
-function cewSame(im, u, a, pv){   
-  CEW.sn++; let s=null, did=0, fr=0, re=0;
-  const free=function(){ if(fr) return; fr=1; CEW.sn--; if(CEW.sq.length && !CEW.sg){ CEW.sg=1; setTimeout(cewSameGo, 0); } };   
-  const book=function(z){ if(CEW.sz.length>=120) CEW.sz.splice(0, 3); CEW.sz.push(u.length, z, z>CEW.sm? 1 : 0); };
-  const end=function(bad, no){ if(did) return; did=1; free(); try{ if(no) CEW.n.twinNo++;
-      if(bad && pv===CEW.pv && CEW_GAVE.get(im)!==pv && cewDead(im)===u){ if(cewWit()) CEW.n.twinNo++; else { CEW.n.diff++; cewGive(im, u); } } }catch(x){ cewErr('same', x); } };
-  const hold=function(){ try{ const b=s.d; if(pv!==CEW.pv || !b){ end(0, 1); return; }
-      const z=cewOff(a, b); if(z<=CEW.sm){ book(z); end(0, 0); return; }
-      if(s.rd!==2){ if(!re){ re=1; go(1); return; } end(0, 1); return; }   
-      cewSpace(function(){ let lk=0; try{ let a2=null; if(pv===CEW.pv && CEW_GAVE.get(im)!==pv && cewDead(im)===u){ const t0=performance.now(); cewPaints(im); a2=CEW.ld; CEW.sms+=performance.now()-t0; CEW.n.twinRe++; lk=1; }    
-          if(!a2){ end(0, 1); return lk; } const z2=cewOff(a2, b); book(z2); end(z2>CEW.sm, 0); }catch(x){ cewErr('same', x); end(0, 1); } return lk; }, 1);
-    }catch(x){ cewErr('same', x); end(0, 1); } };
-  hold.a=a;
-  const judge=function(st){ free(); try{ if(st!==1 || pv!==CEW.pv){ end(0, 1); return; }   
-      if(s.rw){ s.rw.push(hold); return; }   
-      if(s.rd){ hold(); return; }   
-      if(!s.k){ if(!re){ re=1; go(1); return; } end(0, 1); return; }   
-      cewRef(s, s.k, pv); s.rw.push(hold); }catch(x){ cewErr('same', x); end(0, 1); } };
-  const go=function(anew){ try{ const nat=cewNat(); if(!nat || !nat.set || pv!==CEW.pv){ end(0, 1); return; }
-      const key=cewKey(u); let s0=CEW_SD.get(key); if(anew && s0 && s0===s){ CEW_SD.delete(key); s0=null; }
-      if(!(s0 && s0.pv===pv)){ if(CEW.sb<=0){ CEW.n.twinOver++; end(0, 0); return; } CEW.sb--; }   
-      s=cewSide(u, nat); if(s.st===0) s.w.push(judge); else judge(s.st); }catch(x){ cewErr('same', x); end(0, 1); } };
-  CEW.n.twin++; go(0); }
-function cewPicTurn(){ CEW.qt=0; try{ const t0=performance.now(); let n=0;   
-    while(CEW.q.length && n<60 && performance.now()-t0<8){ const im=CEW.q.shift(); if(CEW_GAVE.get(im)===CEW.pv) continue;   
+function cewGo(){ if(!CEW.qt) CEW.qt=setTimeout(cewPicTurn, (CEW.al!==CEW.pv && CEW.lf>0)? Math.max(0, CEW.lf-performance.now()) : 0); }
+function cewOver(){ CEW.al=CEW.pv; CEW.n.over++; cewAll(function(im){ if(CEW_GAVE.get(im)!==CEW.pv) CEW.q.push(im); }); cewAtl(1); }
+function cewPics(){ cewAll(function(im){ if(CEW_GAVE.get(im)!==CEW.pv && CEW_SEEN.get(im)!==CEW.pv) CEW.q.push(im); }); try{ cewAtl(); }catch(x){ cewErr('atl', x); } CEW.q.sort(function(a, b){ return (b.isConnected? 1 : 0)-(a.isConnected? 1 : 0); }); clearTimeout(CEW.qt); CEW.qt=0; if(CEW.q.length) cewGo(); }
+function cewPicTurn(){ CEW.qt=0; try{ const t0=performance.now(), all=(CEW.al===CEW.pv), soft=(!all && CEW.lf>0), most=all? CEW.gk : soft? 1 : 60; let n=0, wait=0;   
+    if(all && !cewHid() && (!cewCalm() || CEW.pend>0) && t0-CEW.qh<(t0-CEW.pvAt<6000? 600 : 250)){ CEW.qt=setTimeout(cewPicTurn, CEW.gt); return; } CEW.qh=t0;   
+    while(CEW.q.length && n<most && performance.now()-t0<8){ const im=CEW.q.shift(), two=(CEW.em===im); if(two) CEW.em=null; if(CEW_GAVE.get(im)===CEW.pv) continue;   
       const u=cewDead(im); if(!u){ try{ if(im.complete) CEW_SEEN.set(im, CEW.pv); }catch(x){} continue; }   
       CEW_SEEN.set(im, CEW.pv); n++;
-      const p=cewPaints(im); if(p>=(CEW.door.part? CEW.pm : 1)){ CEW.n.fresh++; if(CEW.door.same && CEW.ld && (CEW.dd===CEW.pv || performance.now()-CEW.pvAt<30000)){ if(CEW.sq.length>=2048) CEW.sq.splice(0, 4); CEW.sq.push(im, u, CEW.ld, CEW.pv); cewSameGo(); } continue; }   
-      if(p>0) CEW.n.part++;   
+      if(all) CEW.n.all++; else{ const p=cewPaints(im); if(p>=(CEW.door.part? CEW.pm : 1)){ CEW.n.fresh++; if(soft && ++CEW.up>=CEW.pc && CEW.up<1e6 && !CEW.dn && !CEW.em){ CEW.up=1e6; CEW.q.length=0; CEW.n.sure++; } continue; }   
+        if(soft && !p && !two){ CEW.em=im; CEW.q.unshift(im); wait=CEW.tl; break; }   
+        if(p>0) CEW.n.part++; else if(soft && ++CEW.dn===2) cewOver(); }   
       try{ cewGive(im, u); }catch(x){ cewErr('give', x); } }
-    if(CEW.q.length){ CEW.qt=1; setTimeout(cewPicTurn, 12); } else if(!CEW.pend && CEW.pt){ clearTimeout(CEW.pt); CEW.pt=setTimeout(cewAgain, 1000); } }catch(x){ cewErr('pic', x); } }
+    if(CEW.q.length) CEW.qt=setTimeout(cewPicTurn, wait || (all? CEW.gt : soft? CEW.lw : 12)); else if(!CEW.pend && CEW.pt){ clearTimeout(CEW.pt); CEW.pt=setTimeout(cewAgain, 1000); } }catch(x){ cewErr('pic', x); } }
 function cewSettle(){ clearTimeout(CEW.stm); CEW.stm=0;   
   try{ if(CEW.on!==1 || !CEW.bw || !CEW.door.settle){ CEW.bw=0; CEW.bk.length=0; return; }
-    if((CEW.q.length || CEW.pend>0 || cewHid()) && ++CEW.sw<60){ CEW.stm=setTimeout(cewSettle, 500); return; }   
+    let w=-1; if(CEW.door.all && !cewHid()){ if(!cewCalm()){ const t=performance.now(); if(!CEW.sc) CEW.sc=t; if(t-CEW.sc<4000){ CEW.stm=setTimeout(cewSettle, 120); return; } } CEW.sc=0; w=cewWit(); }   
+    if((w>0 || CEW.q.length || CEW.pend>0 || cewHid() || (w<0 && cewWit())) && ++CEW.sw<60 && (w<0 || performance.now()-CEW.pvAt<34000)){ CEW.stm=setTimeout(cewSettle, 500); return; }   
     const K=CEW.bk.splice(0), M=new Map(), L=[], pv=CEW.pv; let i=0, j=0, gone=0, give=0; CEW.sr++; CEW.n.setl++;
     try{ if(typeof BDR_LIVE==='object' && BDR_LIVE) for(const e of BDR_LIVE) L.push(e); }catch(x){}
     const blank=function(c){ let b=M.get(c); if(b===undefined){ b=0; try{ if(c && c.width>0 && c.height>0 && c.width*c.height<=1200000) b=(CEW.door.part? cewSparse(c) : cewBlank(c))? 1 : 0; }catch(x){ b=0; } M.set(c, b); } return b; };   
@@ -1958637,12 +1958638,12 @@ function cewBaked(im, j){
     const soon=performance.now()-CEW.pvAt<CEW.soon;   
     if(CEW_GAVE.get(im)===CEW.pv) return soon? 1 : 0;   
     if(!cewDead(im)) return soon? 1 : 0;   
-    CEW_SEEN.set(im, CEW.pv); CEW.q.unshift(im); CEW.n.baked++; if(!CEW.qt){ CEW.qt=1; setTimeout(cewPicTurn, 0); } return 1; }catch(x){ cewErr('baked', x); return 0; } }
+    CEW_SEEN.set(im, CEW.pv); CEW.q.unshift(im); CEW.n.baked++; cewGo(); return 1; }catch(x){ cewErr('baked', x); return 0; } }
 function cewLine(job, png){   
   if(!png || cewMade(png, 0)){ job.cew=0; if(png) cewKill(job.im, 1); return; }
   if((job.cew>1 && job.imd && job.png && !cewSoon()) || cewKill(job.im)){ job.cew=0; return; }
   job.png=''; job.cew=(job.cew|0)+1; }
-function cewAddr(u){ try{ if(CEW.on===1 && CEW.pv>0 && CEW.door.fresh && typeof u==='string') cewFresh(u); }catch(x){ cewErr('addr', x); } }
+function cewAddr(u){ try{ if(CEW.on===1 && CEW.pv>0 && CEW.door.fresh && typeof u==='string' && cewFresh(u)){ if(CEW_BO.size>=3000) CEW_BO.clear(); CEW_BO.set(cewKey(u), CEW.pv); } }catch(x){ cewErr('addr', x); } }
 function cewFelt(B){   
   try{ if(CEW.on!==1 || !CEW.laid || !CEW.door.felt) return 0;
     if(!cewJust()){ if(B) CEW.fd=B.map(function(c){ return (c && !c.err)? c.doc : ''; }); return 0; }   
@@ -1958689,7 +1958690,7 @@ function cewRig(o){ if(o && typeof o==='object'){
     if(o.told) CEW.told=1;
     if(o.ask) cewAsk('rig');
     if(o.lookNow) cewLook(); }
-  return { on:CEW.on, laid:CEW.laid, ev:CEW.ev, pv:CEW.pv, kind:CEW.kind, why:Object.assign({ last:CEW.whyLast }, CEW.why), lost:CEW.lost, down:CEW.down, pend:CEW.pend, q:CEW.q.length, bw:CEW.bw, sr:CEW.sr, fr:CEW.fr, one:CEW.one, sl:CEW.sl, pl:CEW.pl, pr:CEW.pr, look:CEW.look, ink:CEW.ink, rest:CEW.rest>performance.now()? 1 : 0, same:{ sm:CEW.sm, sn:CEW.sn, sq:CEW.sq.length>>2, lq:CEW.lq.length, sb:CEW.sb, dd:(CEW.dd===CEW.pv? 1 : 0), ms:Math.round(CEW.sms*10)/10, last:CEW.sz.slice() },
+  return { on:CEW.on, laid:CEW.laid, ev:CEW.ev, pv:CEW.pv, kind:CEW.kind, why:Object.assign({ last:CEW.whyLast }, CEW.why), lost:CEW.lost, down:CEW.down, pend:CEW.pend, q:CEW.q.length, bw:CEW.bw, sr:CEW.sr, fr:CEW.fr, one:CEW.one, sl:CEW.sl, pl:CEW.pl, pr:CEW.pr, look:CEW.look, ink:CEW.ink, rest:CEW.rest>performance.now()? 1 : 0, all:(CEW.pv>0 && CEW.al===CEW.pv)? 1 : 0,
     door:Object.assign({}, CEW.door), hung:CEW_DOORS.map(function(d){ return d.name; }), n:Object.assign({}, CEW.n), err:CEW.err, log:CEW.log.slice() }; }
 
 
@@ -2056847,7 +2056848,7 @@ let BFQ=null;
 
 
 
-let GVT_CV='41.70';
+let GVT_CV='41.71';
 let NX_CAP_MUL=4;
 
 
@@ -3209945,18 +3209946,55 @@ setTimeout(function(){ try{ if(typeof GVT==='object' && GVT && GVT.rzl!==rzlRig)
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
 var CEW=(function(){ let on=1; try{ const q=/[?&]cew=([01])(?![\w])/.exec(location.search||''); if(q){ if(q[1]==='0') localStorage.setItem('gvt_cew','0'); else localStorage.removeItem('gvt_cew'); }
     on=(localStorage.getItem('gvt_cew')==='0')? 0 : 1; }catch(e){ on=1; }
-  return { on:on, laid:0, ms:3000, msMenu:1500, retry:400, late:2500, big:320, look:1, lookMs:5000, ink:1, ev:0, pv:0, lost:0, told:0, down:0, rt:0, next:0, last:0, hidAt:0, lk:0, pend:0, pt:0, pa:0, qt:0, gn:0, fr:0, one:0, mo:null, ib:-1, pvAt:0, lt:0, lc:0, tt:0, tw:0, ta:0, ft:0, fd:null, soon:10000, bw:0, bk:[], sr:0, sw:0, stm:0, pm:58, sm:32, sx:2, lw:150, la:0, sbm:32, sb:32, dd:-1, ld:null, sq:[], sn:0, sg:0, lq:[], lg:0, sms:0, sz:[], tg:null, sl:0, pl:0, pr:0, pw:0, rest:0, rests:0, at:0, kind:0, whyLast:'', w:[null, null], g:[null, null], q:[], evs:[],   
-    door:{ state:1, pics:1, draw:1, fresh:1, bdr:1, tray:1, floor:1, cfz:1, drp:1, rug:1, tgd:1, ibr:1, clg:1, bts:1, srk:1, pmp:1, sky:1, spr:1, rfx:1, srh:1, lsb:1, kcl:1, csf:1, rsq:1, buh:1, hung:1, again:1, settle:1, part:1, fam:1, atl:1, felt:1, page:1, svgs:1, laid:1, pen:1, still:1, stage:1, feat:1, wall:1, work:1, once:1, pat:1, same:0 },
-    n:{ ask:0, down:0, ev:0, both:0, small:0, big:0, lookHeal:0, told:0, toldCv:0, late:0, show:0, state:0, pics:0, picsBack:0, picsErr:0, picsLate:0, picsOther:0, part:0, draw:0, drawAny:0, fresh:0, forgot:0, bdr:0, tray:0, floor:0, cfz:0, drp:0, rug:0, tgd:0, ibr:0, clg:0, bts:0, srk:0, pmp:0, sky:0, spr:0, rfx:0, srh:0, lsb:0, kcl:0, csf:0, rsq:0, buh:0, hung:0, again:0, look:0, lookRead:0, lookGone:0, bake:0, setl:0, setGone:0, setGive:0, ink:0, inkNo:0, inkBlank:0, rest:0, fam:0, atl:0, baked:0, made:0, cut:0, plush:0, felt:0, feltNo:0, page:0, tile:0, svgs:0, laid:0, pen:0, still:0, stage:0, feat:0, wall:0, work:0, once:0, dry:0, kill:0, twin:0, diff:0, twinNo:0, twinOver:0, twinLk:0, twinRe:0 },
+  return { on:on, laid:0, ms:3000, msMenu:1500, retry:400, late:2500, big:320, look:1, lookMs:5000, ink:1, ev:0, pv:0, lost:0, told:0, down:0, rt:0, next:0, last:0, hidAt:0, lk:0, pend:0, pt:0, pa:0, qt:0, gn:0, fr:0, one:0, mo:null, ib:-1, pvAt:0, lt:0, lc:0, tt:0, tw:0, ta:0, ft:0, fd:null, soon:10000, bw:0, bk:[], sr:0, sw:0, stm:0, pm:58, rl:0, al:-1, gk:4, gt:40, gs:4000, bn:8000, fg:70, fs:17, f0:17, fm:70, fk:0, fb:0, fl:0, fu:0, fo:0, fi:0, qh:-1e9, sc:0, ac:0, lf:0, lw:90, tl:800, em:null, dn:0, up:0, pc:12, tg:null, sl:0, pl:0, pr:0, pw:0, rest:0, rests:0, at:0, kind:0, whyLast:'', w:[null, null], g:[null, null], q:[], evs:[],   
+    door:{ state:1, pics:1, draw:1, fresh:1, bdr:1, tray:1, floor:1, cfz:1, drp:1, rug:1, tgd:1, ibr:1, clg:1, bts:1, srk:1, pmp:1, sky:1, spr:1, rfx:1, srh:1, lsb:1, kcl:1, csf:1, rsq:1, buh:1, hung:1, again:1, settle:1, part:1, fam:1, atl:1, felt:1, page:1, svgs:1, laid:1, pen:1, still:1, stage:1, feat:1, wall:1, work:1, once:1, pat:1, all:1 },
+    n:{ ask:0, down:0, ev:0, both:0, small:0, big:0, lookHeal:0, told:0, toldCv:0, late:0, show:0, state:0, pics:0, picsBack:0, picsErr:0, picsLate:0, picsOther:0, part:0, draw:0, drawAny:0, fresh:0, forgot:0, bdr:0, tray:0, floor:0, cfz:0, drp:0, rug:0, tgd:0, ibr:0, clg:0, bts:0, srk:0, pmp:0, sky:0, spr:0, rfx:0, srh:0, lsb:0, kcl:0, csf:0, rsq:0, buh:0, hung:0, again:0, look:0, lookRead:0, lookGone:0, bake:0, setl:0, setGone:0, setGive:0, ink:0, inkNo:0, inkBlank:0, rest:0, fam:0, atl:0, baked:0, made:0, cut:0, plush:0, felt:0, feltNo:0, page:0, tile:0, svgs:0, laid:0, pen:0, still:0, stage:0, feat:0, wall:0, work:0, once:0, dry:0, kill:0, real:0, all:0, over:0, sure:0 },
     why:{}, err:0, log:[] }; })();
 const CEW_DOORS=[];
 const CEW_SEEN=new WeakMap();
 const CEW_FR=new Map(), CEW_SD=new Map(), CEW_GAVE=new WeakMap();
 const CEW_PNG=new Map();
 const CEW_KIL=new Map();
+const CEW_BO=new Map();
 const CEW_RX=/filter|mask|;base64,/i, CEW_RX3=/filter|mask|pattern|;base64,/i;
+
+const CEW_RED='#ff0000';
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -3210170,42 +3210208,6 @@ const CEW_RX=/filter|mask|;base64,/i, CEW_RX3=/filter|mask|pattern|;base64,/i;
 
 
 const CEW_PEN=['fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'miterLimit', 'lineDashOffset', 'globalAlpha', 'globalCompositeOperation', 'shadowColor', 'shadowBlur', 'shadowOffsetX', 'shadowOffsetY', 'imageSmoothingEnabled'];
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
